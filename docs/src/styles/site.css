@@ -1,0 +1,488 @@
+/*
+ * The landing and component pages. Paper, ink and one ledger green; hairline
+ * rules instead of shadows; a serif for headings, Plex for text and figures.
+ */
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+:root {
+  --paper: #f6f4ee;
+  --paper-deep: #eeebe2;
+  --sheet: #fffdf9;
+  --ink: #16181b;
+  --ink-soft: #3a3e44;
+  --quiet: #676b72;
+  --rule: #dcd8cb;
+  --rule-strong: #c4bfae;
+  --green: #0c6a4d;
+  --green-deep: #08503a;
+  --green-wash: #e3eee7;
+  --red: #a3271c;
+  --serif: "Newsreader Variable", "Iowan Old Style", "Charter", Georgia, serif;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* The component showcase reads its font from here. */
+  --font: var(--sans);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16.5px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: var(--green-wash);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 450;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(2rem, 3.6vw, 2.9rem);
+}
+
+h3 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+code,
+kbd,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+:where(:not(pre) > code) {
+  padding: 0.08em 0.32em;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--sheet);
+}
+
+.wrap {
+  width: min(1200px, 100% - 48px);
+  margin-inline: auto;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.link {
+  color: var(--green);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--green) 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* An account code before a section title: the page reads like a chart of accounts. */
+.code-label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 20px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.code-label b {
+  font-weight: 500;
+  color: var(--green);
+}
+
+/* Navigation */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.nav-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 60px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.nav-links {
+  display: flex;
+  gap: 26px;
+  font-size: 0.93rem;
+}
+
+.nav-links a,
+.nav-end a {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.nav-links a:hover,
+.nav-end a:hover,
+.nav-links a[aria-current="page"] {
+  color: var(--ink);
+}
+
+.nav-links a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--green);
+}
+
+.nav-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 0.93rem;
+}
+
+.nav-end .version {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--quiet);
+}
+
+.nav-gh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Buttons and the install command */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--ink);
+  border-radius: 7px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn-ink:hover {
+  background: var(--green-deep);
+  border-color: var(--green-deep);
+}
+
+.btn-line {
+  border-color: var(--rule-strong);
+  background: var(--sheet);
+}
+
+.btn-line:hover {
+  border-color: var(--ink);
+}
+
+.install {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--rule-strong);
+  border-radius: 7px;
+  background: var(--sheet);
+  font-family: var(--mono);
+  font-size: 0.86rem;
+}
+
+.install code {
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.install code::before {
+  content: "$ ";
+  color: var(--quiet);
+}
+
+.copy {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 500 0.8rem var(--sans);
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.copy svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Code sheets */
+.sheet {
+  border: 1px solid var(--rule-strong);
+  border-radius: 9px;
+  background: var(--sheet);
+  overflow: hidden;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--quiet);
+}
+
+.sheet-head .file {
+  color: var(--ink-soft);
+}
+
+.sheet-head .note {
+  margin-left: auto;
+}
+
+.sheet pre.astro-code {
+  margin: 0;
+  padding: 18px 20px;
+  font-family: var(--mono);
+  font-size: 0.83rem;
+  line-height: 1.7;
+  overflow-x: auto;
+  /* biome-ignore lint/complexity/noImportantStyles: overrides the inline background Shiki sets */
+  background: transparent !important;
+}
+
+.sheet pre code {
+  font-size: inherit;
+}
+
+/* Ledger tables: figures in mono, totals ruled twice as an accountant would. */
+.ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.ledger th {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.ledger td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+.ledger .num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ledger tfoot td {
+  border-bottom: 0;
+  font-weight: 500;
+}
+
+.ledger tfoot .num span {
+  display: inline-block;
+  padding: 2px 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 3px double var(--ink);
+}
+
+/* Sections */
+.section {
+  padding: 112px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: end;
+  margin-bottom: 56px;
+}
+
+.section-head > p {
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+/* Footer */
+.footer {
+  padding: 56px 0 64px;
+  border-top: 1px solid var(--ink);
+  font-size: 0.9rem;
+}
+
+.footer-grid {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 32px;
+}
+
+.footer h4 {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.footer nav {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.footer nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.footer nav a:hover {
+  color: var(--ink);
+}
+
+.footer .fine {
+  margin-top: 12px;
+  max-width: 320px;
+  color: var(--quiet);
+}
+
+@media (max-width: 960px) {
+  .section {
+    padding: 80px 0;
+  }
+
+  .section-head {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .wrap {
+    width: min(1200px, 100% - 32px);
+  }
+
+  .nav-end .version {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  * {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must win over every rule */
+    transition: none !important;
+  }
+}

@@ -1,0 +1,379 @@
+---
+import { Code } from 'astro:components'
+import codeTheme from 'shiki/themes/github-light-default.mjs'
+import '../styles/site.css'
+import '../styles/showcase.css'
+import '../styles/components.css'
+import {
+  AgingDemo,
+  InvoiceBuilderDemo,
+  InvoicePreviewDemo,
+  MoneyDemo,
+  MoneyInputDemo,
+  StatementDemo,
+} from '../components/showcase/demos.tsx'
+import Install from '../components/site/Install.astro'
+import Page from '../components/site/Page.astro'
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const url = (path: string) => `${base}/${path}`
+const site = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : undefined
+const registry = site ? `${site}r` : url('r')
+const add = (name: string) => `npx shadcn add ${registry}/${name}.json`
+
+const title = 'React invoice, money and accounting components for shadcn/ui | PimaCore'
+const description =
+  'Copy-in shadcn/ui components for business apps: an invoice builder with exact totals, print-ready invoice templates, money formatting and input, profit and loss, balance sheet and aging tables. Install with the shadcn CLI and own the code.'
+
+interface Prop {
+  name: string
+  type: string
+  text: string
+}
+
+interface Item {
+  id: string
+  name: string
+  registry: string
+  summary: string
+  usage: string
+  props: Prop[]
+  live?: boolean
+}
+
+const items: Item[] = [
+  {
+    id: 'invoice-builder',
+    name: 'Invoice builder',
+    registry: 'invoice-builder',
+    summary:
+      'A complete invoice form: customer, dates, lines from the catalog or typed in, per-line tax, and live totals computed with the server’s own arithmetic. Submit sends one request with an idempotency key, so a double click cannot create two invoices.',
+    usage: `import { createInvoiceDraft } from '@pimacore/invoice'
+import { InvoiceBuilder } from '@/components/pimacore/invoice-builder'
+import { useCommand, useOperation } from '@/components/pimacore/pimacore-provider'
+
+export function NewInvoice() {
+  const parties = useOperation('parties.party.list', { role: 'customer' })
+  const taxCodes = useOperation('documents.tax_code.list')
+  const items = useOperation('catalog.item.list')
+  const create = useCommand('documents.document.create')
+
+  if (!parties.data || !taxCodes.data || !items.data) return null
+  return (
+    <InvoiceBuilder
+      initialDraft={createInvoiceDraft({ currency: 'UGX', locale: 'en-UG' })}
+      parties={parties.data.map((p) => ({ id: p.id, name: p.displayName }))}
+      taxCodes={taxCodes.data}
+      items={items.data}
+      onSubmit={(request) => create.mutateAsync(request)}
+    />
+  )
+}`,
+    props: [
+      {
+        name: 'initialDraft',
+        type: 'InvoiceDraft',
+        text: 'Where to start: createInvoiceDraft(...) or draftFromDocument(...).',
+      },
+      { name: 'parties', type: '{ id, name }[]', text: 'Who the document can be for.' },
+      { name: 'taxCodes', type: 'TaxCodeLike[]', text: 'From documents.tax_code.list.' },
+      { name: 'items', type: 'ItemLike[]', text: 'Catalog items for quick adding.' },
+      {
+        name: 'onSubmit',
+        type: '(request, draft) => Promise',
+        text: 'Receives the input for documents.document.create. Throw to show an error.',
+      },
+      {
+        name: 'onDraftChange',
+        type: '(draft, totals) => void',
+        text: 'Every edit with live totals, for a side-by-side preview.',
+      },
+      {
+        name: 'labels',
+        type: 'Partial<InvoiceBuilderLabels>',
+        text: 'Every string, for translation.',
+      },
+    ],
+  },
+  {
+    id: 'invoice-preview',
+    name: 'Invoice preview',
+    registry: 'invoice-preview',
+    summary:
+      'A document exactly as it prints, in an isolated frame so its styles and yours never mix. Pick a template, theme it with your brand colour and fonts, and print or save it as a PDF.',
+    usage: `import { defineTheme, invoiceView, modern, themes } from '@pimacore/invoice'
+import { InvoicePreview } from '@/components/pimacore/invoice-preview'
+
+<InvoicePreview
+  view={invoiceView(document, { seller, buyer, locale: 'en-UG', taxCodes })}
+  template={modern}
+  theme={defineTheme({ accent: brand.colour }, themes.modern)}
+/>`,
+    props: [
+      { name: 'view', type: 'InvoiceView', text: 'From invoiceView(document, options).' },
+      {
+        name: 'template',
+        type: 'InvoiceTemplate',
+        text: 'classic, modern, or your own, including tenant-editable templates.',
+      },
+      {
+        name: 'theme',
+        type: 'InvoiceTheme',
+        text: 'Colours, fonts and sizes, validated as plain CSS values.',
+      },
+      { name: 'printable', type: 'boolean', text: 'Show the print button. Default true.' },
+      {
+        name: 'pageWidth',
+        type: 'number',
+        text: 'The width the page is laid out at; narrower containers scale it. Default 820.',
+      },
+    ],
+  },
+  {
+    id: 'money',
+    name: 'Money',
+    registry: 'money',
+    summary:
+      'An exact amount, formatted for the locale with tabular figures. The value is a bigint in minor units, so 0.1 + 0.2 never shows up on an invoice.',
+    usage: `import { Money } from '@/components/pimacore/money'
+
+<Money value={invoice.total} locale="en-UG" />
+<Money value={refund} display="code" accounting tone />`,
+    props: [
+      {
+        name: 'value',
+        type: 'Money | null',
+        text: 'The amount. Shows the placeholder when empty.',
+      },
+      { name: 'locale', type: 'string', text: 'BCP 47 locale. Default: the runtime’s.' },
+      {
+        name: 'display',
+        type: "'symbol' | 'code' | 'name' | 'none'",
+        text: 'How the currency shows.',
+      },
+      { name: 'accounting', type: 'boolean', text: 'Negatives in parentheses.' },
+      { name: 'tone', type: 'boolean', text: 'Colour negative amounts.' },
+    ],
+  },
+  {
+    id: 'money-input',
+    name: 'Money input',
+    registry: 'money-input',
+    summary:
+      'A text field for an amount. Separators follow the locale, the currency sits beside it, and the value is exact Money, never a float. Too many decimals for the currency is an error, not a silent rounding.',
+    usage: `import { MoneyInput } from '@/components/pimacore/money-input'
+
+<MoneyInput
+  currency="EUR"
+  locale="de-DE"
+  onValueChange={(amount) => setPrice(amount)}
+/>`,
+    props: [
+      { name: 'currency', type: 'string', text: 'ISO 4217 code, or one from your registry.' },
+      { name: 'locale', type: 'string', text: 'How the amount is typed, e.g. de-DE for 1.234,50.' },
+      {
+        name: 'onValueChange',
+        type: '(value, result) => void',
+        text: 'Every change, with the amount or null while it cannot be read.',
+      },
+      { name: 'invalid', type: 'boolean', text: 'Mark the field invalid from outside.' },
+    ],
+  },
+  {
+    id: 'statement-table',
+    name: 'Statements',
+    registry: 'statement-table',
+    summary:
+      'Profit and loss and balance sheet, straight from the ledger’s reports: sections, accounts nested under their parent, and totals ruled the way an accountant expects.',
+    usage: `import { ProfitAndLossTable } from '@/components/pimacore/statement-table'
+
+const pnl = useOperation('ledger.report.profit_and_loss', {
+  from: '2026-01-01', to: '2026-12-31', currency: 'UGX',
+})
+
+<ProfitAndLossTable report={pnl.data} locale="en-UG"
+  onAccountClick={(row) => openLedger(row.accountId)} />`,
+    props: [
+      {
+        name: 'report',
+        type: 'ProfitAndLoss | BalanceSheet',
+        text: 'From ledger.report.profit_and_loss or ledger.report.balance_sheet.',
+      },
+      { name: 'locale', type: 'string', text: 'Formatting locale.' },
+      { name: 'showCodes', type: 'boolean', text: 'Account codes beside names. Default true.' },
+      { name: 'accounting', type: 'boolean', text: 'Negatives in parentheses. Default true.' },
+      { name: 'onAccountClick', type: '(row) => void', text: 'Open an account’s ledger.' },
+    ],
+  },
+  {
+    id: 'aging-table',
+    name: 'Aging',
+    registry: 'aging-table',
+    summary:
+      'Receivables or payables by customer and how long they are overdue, with a bar under each row showing how its balance splits by age.',
+    usage: `import { AgingTable } from '@/components/pimacore/aging-table'
+
+const aging = useOperation('documents.report.aging', { kind: 'receivable' })
+
+<AgingTable report={aging.data} locale="en-UG" onPartyClick={openStatement} />`,
+    props: [
+      { name: 'report', type: 'AgingReport', text: 'From documents.report.aging.' },
+      {
+        name: 'partyLabel',
+        type: 'ReactNode',
+        text: 'Heading of the first column, e.g. Customer.',
+      },
+      { name: 'showDistribution', type: 'boolean', text: 'The per-row age bar. Default true.' },
+      { name: 'onPartyClick', type: '(partyId) => void', text: 'Open a customer’s statement.' },
+    ],
+  },
+]
+
+const providerCode = `import { createClient } from '@pimacore/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { PimaCoreOperations } from 'pimacore'
+import { PimaCoreProvider } from '@/components/pimacore/pimacore-provider'
+
+const client = createClient<PimaCoreOperations>({ baseUrl: '/api/erp' })
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <PimaCoreProvider client={client}>{children}</PimaCoreProvider>
+    </QueryClientProvider>
+  )
+}
+
+// Anywhere below: typed by operation name, input and result.
+const customers = useOperation('parties.party.list', { role: 'customer' })
+const create = useCommand('parties.party.create')`
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'PimaCore components',
+    description,
+    ...(site ? { url: `${site}components/` } : {}),
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: items.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: item.name,
+        ...(site ? { url: `${site}components/#${item.id}` } : {}),
+      })),
+    },
+  },
+  ...(site
+    ? [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'PimaCore', item: site },
+            { '@type': 'ListItem', position: 2, name: 'Components', item: `${site}components/` },
+          ],
+        },
+      ]
+    : []),
+]
+---
+
+<Page title={title} description={description} path="components/" current="components" jsonLd={jsonLd}>
+  <header class="page-head">
+    <div class="wrap page-head-grid">
+      <div>
+        <p class="code-label"><b>3000</b> Components</p>
+        <h1>Screens for the books, as components you own.</h1>
+      </div>
+      <div class="page-head-side">
+        <p>
+          Built on <a class="link" href="https://ui.shadcn.com">shadcn/ui</a>, Tailwind and Radix. The shadcn CLI copies
+          the source into your project, so every line is yours to change. They take data as props and work with any data
+          layer; the provider adds typed hooks on TanStack Query.
+        </p>
+        <Install command={add('all')} />
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap catalog">
+    <nav class="toc" aria-label="Components">
+      <p class="toc-title">On this page</p>
+      {items.map((item) => <a href={`#${item.id}`}>{item.name}</a>)}
+      <a href="#provider">Provider and hooks</a>
+      <p class="toc-title toc-gap">Guides</p>
+      <a href={url('guides/components/')}>Installing and wiring</a>
+      <a href={url('guides/invoices/')}>Invoice templates</a>
+      <a href={url('guides/ui-core/')}>Formatting without React</a>
+    </nav>
+
+    <div class="specimens">
+      {items.map((item) => (
+        <section class="specimen" id={item.id} aria-labelledby={`${item.id}-title`}>
+          <div class="specimen-head">
+            <div>
+              <h2 id={`${item.id}-title`}>{item.name}</h2>
+              <p class="specimen-reg mono">{item.registry}</p>
+            </div>
+            <p class="specimen-summary">{item.summary}</p>
+          </div>
+
+          <div class="stage pc-showcase">
+            {item.id === 'invoice-builder' && <InvoiceBuilderDemo client:visible />}
+            {item.id === 'invoice-preview' && <InvoicePreviewDemo client:visible />}
+            {item.id === 'money' && <MoneyDemo client:visible />}
+            {item.id === 'money-input' && <MoneyInputDemo client:visible />}
+            {item.id === 'statement-table' && <StatementDemo />}
+            {item.id === 'aging-table' && <AgingDemo />}
+          </div>
+
+          <div class="specimen-body">
+            <div class="specimen-code">
+              <Install command={add(item.registry)} />
+              <div class="sheet">
+                <div class="sheet-head"><span class="file">Usage</span></div>
+                <Code code={item.usage} lang="tsx" theme={codeTheme} />
+              </div>
+            </div>
+            <table class="ledger props">
+              <caption class="sr-only">{item.name} props</caption>
+              <thead><tr><th>Prop</th><th>Type</th><th>What it does</th></tr></thead>
+              <tbody>
+                {item.props.map((prop) => (
+                  <tr>
+                    <td class="mono">{prop.name}</td>
+                    <td class="mono quiet">{prop.type}</td>
+                    <td>{prop.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+
+      <section class="specimen" id="provider" aria-labelledby="provider-title">
+        <div class="specimen-head">
+          <div>
+            <h2 id="provider-title">Provider and hooks</h2>
+            <p class="specimen-reg mono">pimacore-provider</p>
+          </div>
+          <p class="specimen-summary">
+            <code>useOperation</code> and <code>useCommand</code>, typed end to end by operation name through the
+            <a class="link" href={url('guides/client/')}>typed client</a>. A successful command refetches the PimaCore
+            queries it may have changed.
+          </p>
+        </div>
+        <div class="specimen-code wide">
+          <Install command={add('pimacore-provider')} />
+          <div class="sheet">
+            <div class="sheet-head"><span class="file">providers.tsx</span></div>
+            <Code code={providerCode} lang="tsx" theme={codeTheme} />
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</Page>

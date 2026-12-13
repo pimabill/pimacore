@@ -1,7 +1,6 @@
 import { Money } from '@pimacore/core'
 import {
   classic,
-  createInvoiceDraft,
   type DraftTotals,
   defineTheme,
   draftDocument,
@@ -27,16 +26,23 @@ import { InvoicePreview } from '@/components/pimacore/invoice-preview'
 import { BalanceSheetTable, ProfitAndLossTable } from '@/components/pimacore/statement-table'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { aging, balanceSheet, items, parties, profitAndLoss, seller, taxCodes } from './data'
-
-const locale = 'en-UG'
+import {
+  aging,
+  balanceSheet,
+  items,
+  locale,
+  parties,
+  profitAndLoss,
+  sampleDraft,
+  seller,
+  taxCodes,
+} from './data'
 
 const views = [
   {
     id: 'invoice',
     nav: 'Invoices',
     icon: FileTextIcon,
-    path: 'invoices/new',
     crumb: 'Invoices',
     title: 'New invoice',
     install: 'invoice-builder',
@@ -45,7 +51,6 @@ const views = [
     id: 'statements',
     nav: 'Reports',
     icon: ScaleIcon,
-    path: 'reports/2026',
     crumb: 'Reports',
     title: 'Financial statements',
     install: 'statement-table',
@@ -54,7 +59,6 @@ const views = [
     id: 'aging',
     nav: 'Receivables',
     icon: HourglassIcon,
-    path: 'receivables/aging',
     crumb: 'Receivables',
     title: 'Aging',
     install: 'aging-table',
@@ -63,40 +67,6 @@ const views = [
 type View = (typeof views)[number]['id']
 
 const accents = ['#1f3a5f', '#0f766e', '#7c3aed', '#c2410c', '#111111']
-
-function initialDraft(): InvoiceDraft {
-  return {
-    ...createInvoiceDraft({
-      currency: 'UGX',
-      locale,
-      partyId: parties[0]?.id ?? null,
-      occurredOn: '2026-06-15',
-      dueOn: '2026-07-15',
-      lines: 0,
-      terms: 'Payment due within 30 days.',
-    }),
-    reference: 'PO-2291',
-    lines: [
-      {
-        key: 'line-1',
-        description: 'Website redesign',
-        itemId: null,
-        quantity: '1',
-        unitPrice: '850,000',
-        taxCode: 'VAT18',
-      },
-      {
-        key: 'line-2',
-        description: 'Hosting (monthly)',
-        itemId: 'i_hosting',
-        quantity: '6',
-        unitPrice: '75,000',
-        taxCode: 'VAT18',
-      },
-    ],
-    nextLine: 3,
-  }
-}
 
 export default function Showcase({ registryUrl }: { registryUrl: string }) {
   const [view, setView] = useState<View>('invoice')
@@ -111,19 +81,7 @@ export default function Showcase({ registryUrl }: { registryUrl: string }) {
 
   return (
     <div className="grid gap-4">
-      <div className="pc-showcase overflow-hidden rounded-2xl border shadow-2xl">
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b bg-muted/70 px-4 py-2.5">
-          <div className="flex gap-1.5" aria-hidden="true">
-            <span className="size-3 rounded-full bg-red-400/80" />
-            <span className="size-3 rounded-full bg-amber-400/80" />
-            <span className="size-3 rounded-full bg-emerald-400/80" />
-          </div>
-          <div className="mx-auto w-full max-w-md truncate rounded-md border bg-background px-3 py-1 text-center text-muted-foreground text-xs">
-            books.example.com/{current.path}
-          </div>
-          <span className="w-12" />
-        </div>
-
+      <div className="pc-showcase overflow-hidden rounded-[9px] border border-[#c4bfae]">
         <div className="flex">
           <aside className="hidden w-56 shrink-0 flex-col gap-6 border-r bg-muted/30 p-4 lg:flex">
             <div className="flex items-center gap-2.5 px-2">
@@ -228,7 +186,7 @@ function InvoiceScreen() {
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <div className="grid content-start gap-3">
         <InvoiceBuilder
-          initialDraft={initialDraft()}
+          initialDraft={sampleDraft()}
           parties={parties}
           taxCodes={taxCodes}
           items={items}
@@ -452,7 +410,7 @@ function NavItem({
 function CopyCommand({ command }: { command: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className="pc-showcase mx-auto flex w-full max-w-3xl items-center gap-3 rounded-xl border bg-muted/80 py-1.5 pr-1.5 pl-4">
+    <div className="pc-showcase flex w-full max-w-3xl items-center gap-3 rounded-[7px] border border-[#c4bfae] bg-[#fffdf9] py-1.5 pr-1.5 pl-4">
       <code className="min-w-0 flex-1 truncate font-mono text-[13px]">
         <span className="select-none text-muted-foreground">$ </span>
         {command}

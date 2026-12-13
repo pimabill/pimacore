@@ -1,0 +1,35 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const url = (to: string) => `${base}/${to}`
+const repo = 'https://github.com/pimabill/pimacore'
+---
+
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href={url('')}><img src={url('favicon.svg')} alt="" width="22" height="22" />PimaCore</a>
+      <p class="fine">Ledger, invoicing and payments for TypeScript, embedded in your own database. Apache-2.0.</p>
+    </div>
+    <nav aria-label="Docs">
+      <h4>Docs</h4>
+      <a href={url('start/introduction/')}>Introduction</a>
+      <a href={url('start/installation/')}>Installation</a>
+      <a href={url('start/quickstart/')}>Quickstart</a>
+      <a href={url('reference/api/readme/')}>API reference</a>
+    </nav>
+    <nav aria-label="Build">
+      <h4>Build</h4>
+      <a href={url('components/')}>Components</a>
+      <a href={url('guides/http-api/')}>HTTP API</a>
+      <a href={url('guides/invoices/')}>Invoice templates</a>
+      <a href={url('guides/writing-a-pack/')}>Write a pack</a>
+    </nav>
+    <nav aria-label="Project">
+      <h4>Project</h4>
+      <a href={repo}>GitHub</a>
+      <a href="https://www.npmjs.com/package/pimacore">npm</a>
+      <a href={`${repo}/issues`}>Issues</a>
+      <a href={url('llms.txt')}>llms.txt</a>
+    </nav>
+  </div>
+</footer>

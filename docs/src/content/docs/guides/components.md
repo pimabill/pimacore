@@ -5,6 +5,8 @@ description: shadcn components for PimaCore - invoice builder, invoice preview, 
 
 PimaCore's React components are published as a [shadcn](https://ui.shadcn.com) registry. They install as source files into your project, styled with your Tailwind theme, so you can change anything. They are built on `@pimacore/invoice`, `@pimacore/ui-core` and `@pimacore/client`, which install alongside.
 
+Try each one live, with its props, on the [component page](/components/).
+
 You need a React project with Tailwind CSS and shadcn set up (`npx shadcn init`).
 
 ## Install

@@ -76,6 +76,9 @@
 
 :where(.pc-showcase) :is(h1, h2, h3, h4, p) {
   margin: 0;
+  font-family: inherit;
+  font-weight: inherit;
+  text-wrap: wrap;
   font-size: inherit;
   letter-spacing: normal;
   line-height: inherit;

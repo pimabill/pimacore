@@ -1,6 +1,14 @@
 import { Money } from '@pimacore/core'
-import type { ItemLike, PartyBlock, TaxCodeLike } from '@pimacore/invoice'
+import {
+  createInvoiceDraft,
+  type InvoiceDraft,
+  type ItemLike,
+  type PartyBlock,
+  type TaxCodeLike,
+} from '@pimacore/invoice'
 import type { AgingReportLike, BalanceSheetLike, ProfitAndLossLike } from '@pimacore/ui-core'
+
+export const locale = 'en-UG'
 
 const ugx = (amount: bigint) => Money.of(amount, 'UGX')
 
@@ -144,4 +152,39 @@ export const aging: AgingReportLike = {
   totals: [
     { currency: 'UGX', amounts: ['2351000', '850000', '420000', '0', '1019000'], total: '4640000' },
   ],
+}
+
+/** A draft with two lines, one of them from the catalog. */
+export function sampleDraft(): InvoiceDraft {
+  return {
+    ...createInvoiceDraft({
+      currency: 'UGX',
+      locale,
+      partyId: parties[0]?.id ?? null,
+      occurredOn: '2026-06-15',
+      dueOn: '2026-07-15',
+      lines: 0,
+      terms: 'Payment due within 30 days.',
+    }),
+    reference: 'PO-2291',
+    lines: [
+      {
+        key: 'line-1',
+        description: 'Website redesign',
+        itemId: null,
+        quantity: '1',
+        unitPrice: '850,000',
+        taxCode: 'VAT18',
+      },
+      {
+        key: 'line-2',
+        description: 'Hosting (monthly)',
+        itemId: 'i_hosting',
+        quantity: '6',
+        unitPrice: '75,000',
+        taxCode: 'VAT18',
+      },
+    ],
+    nextLine: 3,
+  }
 }

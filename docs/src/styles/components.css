@@ -1,0 +1,187 @@
+/* The component catalogue. Shared tokens and components live in site.css. */
+
+.page-head {
+  padding: 80px 0 56px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.page-head-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: end;
+}
+
+.page-head h1 {
+  font-size: clamp(2.6rem, 5.4vw, 4.4rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.page-head-side {
+  display: grid;
+  gap: 20px;
+  color: var(--ink-soft);
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 56px;
+  padding: 56px 0 112px;
+}
+
+.toc {
+  position: sticky;
+  top: 92px;
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.toc a {
+  padding: 3px 0 3px 12px;
+  border-left: 1px solid var(--rule);
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.toc a:hover {
+  border-left-color: var(--green);
+  color: var(--ink);
+}
+
+.toc-title {
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.toc-gap {
+  margin-top: 24px;
+}
+
+.specimens {
+  display: grid;
+  gap: 0;
+}
+
+.specimen {
+  padding: 0 0 80px;
+  margin-bottom: 72px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.specimen:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+.specimen-head {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 40px;
+  align-items: start;
+  margin-bottom: 28px;
+}
+
+.specimen-head h2 {
+  font-size: clamp(1.9rem, 3vw, 2.4rem);
+}
+
+.specimen-reg {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--green);
+}
+
+.specimen-summary {
+  color: var(--ink-soft);
+}
+
+/* The stage: the component on a sheet of paper, with room around it. */
+.stage {
+  padding: 28px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 9px;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--rule-strong) 55%, transparent) 1px,
+      transparent 1.2px
+    )
+    0 0 / 18px 18px,
+    #fbfaf6;
+}
+
+.specimen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  margin-top: 28px;
+  align-items: start;
+}
+
+.specimen-code {
+  display: grid;
+  gap: 12px;
+}
+
+.specimen-code .install {
+  width: 100%;
+}
+
+.specimen-code .install code {
+  flex: 1;
+}
+
+.specimen-code {
+  max-width: 860px;
+}
+
+.props td {
+  font-size: 0.86rem;
+}
+
+.props td.mono {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.props td:nth-child(2) {
+  white-space: normal;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .page-head-grid,
+  .specimen-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .catalog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toc {
+    display: none;
+  }
+
+  .stage {
+    padding: 16px;
+  }
+}

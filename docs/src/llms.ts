@@ -22,10 +22,10 @@ const ORDER = [
 ]
 
 export const SUMMARY =
-  'pimacore is an embedded business core for TypeScript and Node.js: a double-entry ledger, invoices and bills, payments, approvals, parties, catalog, settings, custom fields and a tamper-evident audit trail. It is a library, not a service: it writes to tables in the host application’s own PostgreSQL, MySQL or SQLite database, inside transactions the host owns.'
+  'PimaCore is an embedded business core for TypeScript and Node.js: a double-entry ledger, invoices and bills, payments, approvals, parties, catalog, settings, custom fields and a tamper-evident audit trail. It is a library, not a service: it writes to tables in the host application’s own PostgreSQL, MySQL or SQLite database, inside transactions the host owns.'
 
 export const ESSENTIALS = [
-  'Inside a transaction, call pimacore through `erp.withTx(executor)` with the same client the transaction uses.',
+  'Inside a transaction, call PimaCore through `erp.withTx(executor)` with the same client the transaction uses.',
   'Money is the `Money` class (bigint minor units). Never use JavaScript numbers for amounts; quantities are decimal strings.',
   'Writes that can race take an `idempotencyKey`; reuse the same key when retrying.',
   'Errors are `ErpError` with a stable `code`, a `fix` hint and a `retryable` flag. Retry the whole host transaction only when `retryable` is true.',

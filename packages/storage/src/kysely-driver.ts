@@ -76,7 +76,7 @@ class ExecutorConnection implements DatabaseConnection {
   async *streamQuery<R>(): AsyncIterableIterator<QueryResult<R>> {
     throw new ErpError({
       code: knownErrorCodes.INVALID_INPUT,
-      message: 'streamQuery is not available through the pimacore executor.',
+      message: 'streamQuery is not available through the PimaCore executor.',
       fix: 'Use a normal query, or stream with your own database client.',
     })
   }

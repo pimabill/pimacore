@@ -1,9 +1,9 @@
 ---
 title: Commands and audit
-description: How pimacore checks permissions, validates input and records audit, and the command pipeline that enforces it.
+description: How PimaCore checks permissions, validates input and records audit, and the command pipeline that enforces it.
 ---
 
-Every change in pimacore is permission-checked, validated and recorded in the audit trail. **Commands** are how the kernel makes that structural. Every operation of every built-in module is a command (a change) or a **query** (a read), and the service methods such as `erp.documents.post` are typed shortcuts to them. Each runs through one pipeline:
+Every change in PimaCore is permission-checked, validated and recorded in the audit trail. **Commands** are how the kernel makes that structural. Every operation of every built-in module is a command (a change) or a **query** (a read), and the service methods such as `erp.documents.post` are typed shortcuts to them. Each runs through one pipeline:
 
 1. **Permission**: the context must hold the command's permission, or the call fails with `FORBIDDEN`.
 2. **Validation**: input is parsed against the command's schema. Unknown fields are rejected, and errors name the failing path (`lines[1].amount`).

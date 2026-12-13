@@ -2,4 +2,4 @@
 
 People and organisations, roles, addresses and contacts
 
-Part of [pimacore](../../README.md). Apache-2.0.
+Part of [PimaCore](../../README.md). Apache-2.0.

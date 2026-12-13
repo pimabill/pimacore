@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-pimacore is pre-1.0. Security fixes land on `main` and in the latest published minor of each package. Older minors are not patched.
+PimaCore is pre-1.0. Security fixes land on `main` and in the latest published minor of each package. Older minors are not patched.
 
 Once 1.0 ships, the latest major receives fixes; the previous major receives critical fixes for six months.
 

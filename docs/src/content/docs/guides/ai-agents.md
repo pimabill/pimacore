@@ -1,9 +1,9 @@
 ---
 title: Working with AI agents
-description: How to give coding assistants and AI agents what they need to use pimacore correctly, and the guardrails that catch them when they don't.
+description: How to give coding assistants and AI agents what they need to use PimaCore correctly, and the guardrails that catch them when they don't.
 ---
 
-A lot of production code is now written with an AI assistant in the loop. pimacore is designed to be used correctly by an agent, and to fail safely when it isn't.
+A lot of production code is now written with an AI assistant in the loop. PimaCore is designed to be used correctly by an agent, and to fail safely when it isn't.
 
 ## Give your assistant the docs
 
@@ -14,17 +14,17 @@ A lot of production code is now written with an AI assistant in the loop. pimaco
 | `<any page>.md` | Each page as Markdown, e.g. [`/concepts/transactions.md`](../../concepts/transactions.md) |
 | TypeScript types | Every package ships complete `.d.ts` types with doc comments |
 
-Point your assistant at `llms-full.txt` when it starts working with pimacore, or paste the relevant page's `.md` URL into the conversation.
+Point your assistant at `llms-full.txt` when it starts working with PimaCore, or paste the relevant page's `.md` URL into the conversation.
 
 ## Rules for your project
 
 Add this to the instructions file your assistant reads (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, `.github/copilot-instructions.md`, or similar):
 
 ```md
-## pimacore
+## PimaCore
 
-- pimacore is an embedded library: it writes to our database inside our transactions.
-- Inside a transaction, always call pimacore through `erp.withTx(executor)` with the same client
+- PimaCore is an embedded library: it writes to our database inside our transactions.
+- Inside a transaction, always call PimaCore through `erp.withTx(executor)` with the same client
   that the transaction uses. Never call the default `erp` handle for writes that must commit together.
 - Money is `Money` (bigint minor units). Never use JavaScript numbers or floats for amounts.
   Use `Money.fromDecimal('12.50', 'USD')` for input and `money.toDecimalString()` for display.
@@ -33,7 +33,7 @@ Add this to the instructions file your assistant reads (`AGENTS.md`, `CLAUDE.md`
   (e.g. `order-${order.id}`) and reuse the same key on retry.
 - Errors are `ErpError` with `code`, `fix` and `retryable`. Read `fix` before changing code.
   Retry the whole transaction only when `retryable` is true.
-- Do not write to pimacore tables with SQL. Read them freely; write through the API.
+- Do not write to PimaCore tables with SQL. Read them freely; write through the API.
 - Every call needs a `ctx` with actor, tenantId and permissions. Never invent permissions to make
   a call pass; grant them in our role setup.
 ```
@@ -70,7 +70,7 @@ Money in tool input is `{ "amount": "<minor units>", "currency": "UGX" }`, and q
 
 ## Guardrails for automated callers
 
-When an agent or automation calls pimacore on behalf of your business, the same controls that protect you from human mistakes apply:
+When an agent or automation calls PimaCore on behalf of your business, the same controls that protect you from human mistakes apply:
 
 - **Least privilege.** Give the automation its own actor (`type: 'api_key'`) with only the permissions it needs. A missing permission fails with `FORBIDDEN`.
 - **Maker-checker.** Approval rules can require one or more approvers, distinct from the maker, for documents at or above a threshold. A covered document cannot post until approved (`APPROVAL_REQUIRED`), so an automated maker cannot push its own work through.

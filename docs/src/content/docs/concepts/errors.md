@@ -3,7 +3,7 @@ title: Errors
 description: Every failure is an ErpError with a stable code and a fix.
 ---
 
-Every error pimacore throws on purpose is an `ErpError`:
+Every error PimaCore throws on purpose is an `ErpError`:
 
 ```ts
 import { isErpError } from 'pimacore'

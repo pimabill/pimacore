@@ -3,7 +3,7 @@ title: Writing an adapter
 description: Connect any database client through SqlExecutor.
 ---
 
-An adapter is a `SqlExecutor` over your database client. That is the whole surface: the kernel compiles every query with Kysely against a driver bound to the executor, so your client never sees pimacore types — only SQL text and a flat parameter array.
+An adapter is a `SqlExecutor` over your database client. That is the whole surface: the kernel compiles every query with Kysely against a driver bound to the executor, so your client never sees PimaCore types — only SQL text and a flat parameter array.
 
 ## 1. The executor
 

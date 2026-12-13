@@ -8,7 +8,7 @@ export const GET: APIRoute = async ({ site }) => {
   const sections = sectionsOf(await guidePages())
 
   const lines = [
-    '# pimacore',
+    '# PimaCore',
     '',
     `> ${SUMMARY}`,
     '',

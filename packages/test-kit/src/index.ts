@@ -73,7 +73,7 @@ interface NodeSqliteModule {
 
 const nodeSqlite = (await import('node:sqlite').catch(() => {
   throw new Error(
-    'node:sqlite is unavailable. pimacore tests need Node >= 22.13 (see package.json engines).',
+    'node:sqlite is unavailable. PimaCore tests need Node >= 22.13 (see package.json engines).',
   )
 })) as unknown as NodeSqliteModule
 

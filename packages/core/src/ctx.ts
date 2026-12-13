@@ -9,7 +9,7 @@ export interface Actor {
 }
 
 /**
- * Every write in pimacore carries a tenant and an actor. There is no anonymous
+ * Every write in PimaCore carries a tenant and an actor. There is no anonymous
  * write path: jobs and migrations use `systemActor`, which is still recorded.
  */
 export interface Ctx {

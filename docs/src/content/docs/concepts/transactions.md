@@ -1,9 +1,9 @@
 ---
 title: Your transaction
-description: pimacore joins the transaction your application already owns.
+description: PimaCore joins the transaction your application already owns.
 ---
 
-pimacore never opens, commits or rolls back a transaction. Your application owns the connection and the transaction, and pimacore writes inside it.
+PimaCore never opens, commits or rolls back a transaction. Your application owns the connection and the transaction, and PimaCore writes inside it.
 
 ## `withTx`
 
@@ -34,7 +34,7 @@ Every module on `tx` writes through that one client: documents, ledger entries, 
 
 ## When a call fails
 
-Treat a failed pimacore call like any failed statement in your transaction: roll the transaction back, then retry if `error.retryable` is true. On PostgreSQL in particular, a failed statement aborts the rest of the transaction.
+Treat a failed PimaCore call like any failed statement in your transaction: roll the transaction back, then retry if `error.retryable` is true. On PostgreSQL in particular, a failed statement aborts the rest of the transaction.
 
 Operations defined as commands go further: each runs inside a savepoint, so if it fails, its own writes are undone and your transaction stays usable on every engine.
 

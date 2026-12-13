@@ -1,7 +1,7 @@
 import type { Ctx } from './ctx'
 
 /**
- * The storage port. Every database operation in pimacore goes through this
+ * The storage port. Every database operation in PimaCore goes through this
  * interface, bound to the host's own transaction.
  *
  * Adapters are deliberately tiny: a `pg` PoolClient, a `mysql2` connection, a

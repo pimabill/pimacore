@@ -1,4 +1,4 @@
-# pimacore
+# PimaCore
 
 The business core your app shouldn't rebuild.
 
@@ -29,11 +29,11 @@ await withTransaction(pool, async (client) => {
 })
 ```
 
-`withTransaction` is your own helper: `BEGIN`, run the callback, `COMMIT`, or `ROLLBACK` on a throw. If it rolls back, the invoice and its ledger entries disappear with the order row. pimacore never owns the connection, the transaction or the commit.
+`withTransaction` is your own helper: `BEGIN`, run the callback, `COMMIT`, or `ROLLBACK` on a throw. If it rolls back, the invoice and its ledger entries disappear with the order row. PimaCore never owns the connection, the transaction or the commit.
 
 ## Why
 
-Every business system rebuilds the same records and money logic, slightly differently and slightly wrong. pimacore does it once, the way an accountant expects, and keeps the data in your own database.
+Every business system rebuilds the same records and money logic, slightly differently and slightly wrong. PimaCore does it once, the way an accountant expects, and keeps the data in your own database.
 
 - **Atomic**: the ledger posts in your transaction. No sidecar service, no two-phase dance.
 - **Portable**: PostgreSQL, MySQL and SQLite behind one contract.
@@ -43,7 +43,7 @@ Every business system rebuilds the same records and money logic, slightly differ
 
 ## Status
 
-pimacore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and SQLite, and APIs may change in minor releases before 1.0. Pin the version you use.
+PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and SQLite, and APIs may change in minor releases before 1.0. Pin the version you use.
 
 ## Packages
 
@@ -63,7 +63,7 @@ pimacore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 **[pimabill.github.io/pimacore](https://pimabill.github.io/pimacore)**
 
 - [Quickstart](https://pimabill.github.io/pimacore/start/quickstart/): invoice → approve → pay, with books that reconcile
-- [Your transaction](https://pimabill.github.io/pimacore/concepts/transactions/): how pimacore joins the transaction you own
+- [Your transaction](https://pimabill.github.io/pimacore/concepts/transactions/): how PimaCore joins the transaction you own
 - [Writing a pack](https://pimabill.github.io/pimacore/guides/writing-a-pack/): add your own module
 - [API reference](https://pimabill.github.io/pimacore/reference/api/readme/)
 

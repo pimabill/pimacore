@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install pimacore, connect your database and run the migrations.
+description: Install PimaCore, connect your database and run the migrations.
 ---
 
 ## Requirements
@@ -19,7 +19,7 @@ pnpm add pimacore
 
 ## Connect your database
 
-Wrap your existing client in an executor from `@pimacore/storage`. The executor tells pimacore which SQL dialect to speak.
+Wrap your existing client in an executor from `@pimacore/storage`. The executor tells PimaCore which SQL dialect to speak.
 
 ```ts
 import { createErp, ledger, parties, documents } from 'pimacore'

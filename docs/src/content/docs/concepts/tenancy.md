@@ -3,7 +3,7 @@ title: Tenancy
 description: Shared tables, schema-per-tenant or database-per-tenant, with the same code.
 ---
 
-Every pimacore table carries a `tenant_id`, and every query is scoped to the tenant in the request context. A query that would cross tenants cannot be built.
+Every PimaCore table carries a `tenant_id`, and every query is scoped to the tenant in the request context. A query that would cross tenants cannot be built.
 
 ## Default: shared tables
 
@@ -46,7 +46,7 @@ const tenancy: TenantRouter = {
 }
 ```
 
-With schema placement, every statement is schema-qualified; pimacore never relies on `search_path`. A router that returns a different tenant than the one requested is refused.
+With schema placement, every statement is schema-qualified; PimaCore never relies on `search_path`. A router that returns a different tenant than the one requested is refused.
 
 ## Isolation guarantees
 

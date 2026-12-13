@@ -4,7 +4,7 @@ Instructions for coding agents working in this repository. Humans: see [CONTRIBU
 
 ## Project
 
-pimacore is an embedded business core for TypeScript: ledger, documents, payments, approvals, parties, catalog, settings, custom fields and audit. It runs inside the host application's own database transaction on PostgreSQL, MySQL or SQLite. pnpm monorepo; packages in `packages/*`, docs site in `docs/` (Astro Starlight).
+PimaCore is an embedded business core for TypeScript: ledger, documents, payments, approvals, parties, catalog, settings, custom fields and audit. It runs inside the host application's own database transaction on PostgreSQL, MySQL or SQLite. pnpm monorepo; packages in `packages/*`, docs site in `docs/` (Astro Starlight).
 
 ## Commands
 

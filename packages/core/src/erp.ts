@@ -178,7 +178,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     throw invalidInput(
       'createErp needs an outbox writer for this binding.',
       undefined,
-      'Pass outbox: createOutboxPort(engine) from @pimacore/storage, or import createErp from the umbrella pimacore package, which wires it automatically.',
+      'Pass outbox: createOutboxPort(engine) from @pimacore/storage, or import createErp from the umbrella `pimacore` package, which wires it automatically.',
     )
   }
   const outboxFactory = options.outbox
@@ -262,7 +262,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       throw invalidInput(
         'No sequence allocator is bound.',
         undefined,
-        'Pass sequences: createSequencePort() from @pimacore/storage, or import createErp from the umbrella pimacore package, which wires it.',
+        'Pass sequences: createSequencePort() from @pimacore/storage, or import createErp from the umbrella `pimacore` package, which wires it.',
       )
     }
     const sequencePort: SequencePort = sequencesFactory?.(resolveDb, dialect) ?? {
@@ -289,7 +289,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
         if (auditSink === undefined) {
           throw moduleInvalid(
             'No audit service is bound.',
-            'Install audit() from @pimacore/audit; the umbrella pimacore createErp does this for you.',
+            'Install audit() from @pimacore/audit; the umbrella `pimacore` createErp does this for you.',
           )
         }
         await auditSink.append(context, input)
@@ -317,7 +317,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     ) {
       throw moduleInvalid(
         'pimacore requires the audit module, and it cannot be disabled or removed.',
-        'Pass audit() from @pimacore/audit in modules — or import createErp from the umbrella pimacore package, which installs it automatically.',
+        'Pass audit() from @pimacore/audit in modules — or import createErp from the umbrella `pimacore` package, which installs it automatically.',
       )
     }
     auditSink = sink as AuditSink

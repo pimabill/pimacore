@@ -1,4 +1,4 @@
-# Contributing to pimacore
+# Contributing to PimaCore
 
 Thanks for helping. This project is small on purpose and strict on correctness: money and audit are involved, so the review bar is higher than a typical library.
 

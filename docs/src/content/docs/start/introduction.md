@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: What pimacore is, what it isn't, and when to use it.
+description: What PimaCore is, what it isn't, and when to use it.
 ---
 
-pimacore is a TypeScript library that gives your application a correct business core: parties, items, documents, a double-entry ledger, payments, approvals, custom fields and an audit trail.
+PimaCore is a TypeScript library that gives your application a correct business core: parties, items, documents, a double-entry ledger, payments, approvals, custom fields and an audit trail.
 
-It is **embedded**, not hosted. You give pimacore a database client, and it reads and writes tables in your own database, inside the transactions your application already opens. There is no separate service to deploy and no data to synchronise.
+It is **embedded**, not hosted. You give PimaCore a database client, and it reads and writes tables in your own database, inside the transactions your application already opens. There is no separate service to deploy and no data to synchronise.
 
 ## What you get
 
@@ -21,17 +21,17 @@ It is **embedded**, not hosted. You give pimacore a database client, and it read
 
 ## Principles
 
-- **Your transaction, your database.** pimacore never begins, commits or rolls back. It joins the transaction you hand it.
+- **Your transaction, your database.** PimaCore never begins, commits or rolls back. It joins the transaction you hand it.
 - **Correct by construction.** Every change is permission-checked, validated and audited. Journals always balance. Money is never a float.
 - **Same behaviour on every engine.** PostgreSQL, MySQL and SQLite pass the same conformance suite, with and without database-level guards.
 - **Explicit over clever.** Posting rules have no silent defaults, errors say how to fix them, and retries are safe because every write is idempotent.
 
 ## When to use it
 
-Use pimacore when your product records money or business documents, such as SaaS billing, marketplaces, POS, school or clinic management, or vertical ERPs, and you want an accountant-grade core without building one or adopting a separate ERP.
+Use PimaCore when your product records money or business documents, such as SaaS billing, marketplaces, POS, school or clinic management, or vertical ERPs, and you want an accountant-grade core without building one or adopting a separate ERP.
 
 It is not a UI, a hosted accounting product, or a tax engine for a specific country. Those belong in your app or in packs.
 
 :::note[Status]
-pimacore is 0.x. APIs may change in minor releases before 1.0, so pin the version you use.
+PimaCore is 0.x. APIs may change in minor releases before 1.0, so pin the version you use.
 :::

@@ -8,14 +8,14 @@ const url = (path: string) => `${base}/${path}`
 const site = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : undefined
 const repo = 'https://github.com/pimabill/pimacore'
 
-const title = 'pimacore: embedded ledger, invoicing and payments for TypeScript'
+const title = 'PimaCore: embedded ledger, invoicing and payments for TypeScript'
 const description =
   'Embedded double-entry ledger, invoicing, payments, approvals and audit trail for TypeScript and Node.js. Runs inside your PostgreSQL, MySQL or SQLite transaction.'
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
-  name: 'pimacore',
+  name: 'PimaCore',
   description,
   codeRepository: repo,
   programmingLanguage: 'TypeScript',
@@ -58,7 +58,7 @@ const errorCode = `{
 
 const faqs = [
   {
-    q: 'Is pimacore a hosted accounting service?',
+    q: 'Is PimaCore a hosted accounting service?',
     a: 'No. It is a TypeScript library. Its tables live in your own PostgreSQL, MySQL or SQLite database, and it writes inside transactions your code opens. Nothing leaves your infrastructure.',
   },
   {
@@ -67,11 +67,11 @@ const faqs = [
   },
   {
     q: 'How does it work with my ORM?',
-    a: 'pimacore needs only a database client wrapped in an executor: pg, mysql2, better-sqlite3 or node:sqlite. Pass the client your ORM’s transaction uses to erp.withTx(), and pimacore writes inside that transaction.',
+    a: 'PimaCore needs only a database client wrapped in an executor: pg, mysql2, better-sqlite3 or node:sqlite. Pass the client your ORM’s transaction uses to erp.withTx(), and PimaCore writes inside that transaction.',
   },
   {
     q: 'Can I query the data directly?',
-    a: 'Yes. The tables are documented, plain SQL tables. Read them for reports and analytics with any tool. Write through pimacore, so balances, numbering and audit stay correct.',
+    a: 'Yes. The tables are documented, plain SQL tables. Read them for reports and analytics with any tool. Write through PimaCore, so balances, numbering and audit stay correct.',
   },
   {
     q: 'Does it handle multiple currencies and tenants?',
@@ -183,16 +183,16 @@ const proofs = [
   <body>
     <header class="nav">
       <div class="wrap nav-inner">
-        <a class="brand" href={url('')} aria-label="pimacore home">
+        <a class="brand" href={url('')} aria-label="PimaCore home">
           <img src={url('favicon.svg')} alt="" width="28" height="28" />
-          <span>pimacore</span>
+          <span>PimaCore</span>
         </a>
         <nav aria-label="Primary">
           <a href={url('start/introduction/')}>Docs</a>
           <a href={url('concepts/transactions/')}>Concepts</a>
           <a href={url('reference/api/readme/')}>API</a>
           <a href={url('guides/ai-agents/')}>For agents</a>
-          <a class="nav-gh" href={repo} aria-label="pimacore on GitHub">
+          <a class="nav-gh" href={repo} aria-label="PimaCore on GitHub">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
             <span>GitHub</span>
           </a>
@@ -242,7 +242,7 @@ const proofs = [
             <h2>Every product that touches money rebuilds the same core.</h2>
             <p class="muted">
               Customers, invoices, payments, a ledger, approvals, an audit trail. Each team writes its own,
-              a little differently and a little wrong, and finds out at month end. pimacore builds it once,
+              a little differently and a little wrong, and finds out at month end. PimaCore builds it once,
               the way an accountant expects, so you can spend your time on the product.
             </p>
           </div>
@@ -256,10 +256,10 @@ const proofs = [
         <div class="wrap">
           <h2 class="center">Embedded, not hosted</h2>
           <p class="muted center narrow">
-            pimacore is a library. Its tables sit next to yours, and every write joins the transaction your
+            PimaCore is a library. Its tables sit next to yours, and every write joins the transaction your
             code already opened. There is nothing to deploy, sync or reconcile.
           </p>
-          <div class="diagram" role="img" aria-label="Your application calls pimacore inside its own transaction; both write to your database">
+          <div class="diagram" role="img" aria-label="Your application calls PimaCore inside its own transaction; both write to your database">
             <div class="d-app">
               <span class="d-label">Your application</span>
               <div class="d-row">
@@ -386,7 +386,7 @@ const proofs = [
     <footer class="footer">
       <div class="wrap footer-grid">
         <div>
-          <a class="brand" href={url('')}><img src={url('favicon.svg')} alt="" width="24" height="24" /><span>pimacore</span></a>
+          <a class="brand" href={url('')}><img src={url('favicon.svg')} alt="" width="24" height="24" /><span>PimaCore</span></a>
           <p class="muted small">Embedded business core for TypeScript. Apache-2.0.</p>
         </div>
         <nav aria-label="Documentation">

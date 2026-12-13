@@ -5,7 +5,7 @@ import { ESSENTIALS, guidePages, plainMarkdown, SUMMARY } from '../llms'
 export const GET: APIRoute = async () => {
   const pages = await guidePages()
   const parts = [
-    '# pimacore',
+    '# PimaCore',
     '',
     `> ${SUMMARY}`,
     '',

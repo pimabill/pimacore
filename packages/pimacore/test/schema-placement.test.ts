@@ -74,8 +74,20 @@ async function exercise(db: TestDatabase, schema: string, create: string, drop: 
       currency: 'KES',
     })
     expect(cash.currency).toBe('KES')
-    await erp.parties.create(ctx, { kind: 'person', displayName: 'Wanjiru', roles: ['customer'] })
+    const wanjiru = await erp.parties.create(ctx, {
+      kind: 'person',
+      displayName: 'Wanjiru',
+      roles: ['customer'],
+    })
     expect(await erp.parties.list(ctx)).toHaveLength(1)
+
+    // Tenants share the schema's tables and stay isolated by tenant_id.
+    const other: Ctx = { ...ctx, tenantId: 't_other' }
+    expect(await erp.parties.list(other)).toEqual([])
+    await expect(erp.parties.get(other, wanjiru.id)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await erp.parties.create(other, { kind: 'person', displayName: 'Okello', roles: ['customer'] })
+    expect((await erp.parties.list(ctx)).map((party) => party.displayName)).toEqual(['Wanjiru'])
+    expect((await erp.parties.list(other)).map((party) => party.displayName)).toEqual(['Okello'])
 
     // Rolling back removes every table and index it created.
     const rolled = await rollbackMigrations(

@@ -2,6 +2,21 @@
   "name": "@pimacore/audit",
   "version": "0.0.0",
   "description": "Append-only audit trail with hashing, anchors, verification and export",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "audit-trail",
+    "audit-log",
+    "tamper-evident",
+    "merkle",
+    "hash-chain"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

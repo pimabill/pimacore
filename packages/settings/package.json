@@ -2,6 +2,18 @@
   "name": "@pimacore/settings",
   "version": "0.0.0",
   "description": "Tenant preferences, sequences and fiscal configuration",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "settings",
+    "configuration"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

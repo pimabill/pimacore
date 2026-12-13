@@ -2,6 +2,20 @@
   "name": "@pimacore/core",
   "version": "0.0.0",
   "description": "Kernel: ids, money, clock, errors, permissions, module registry, unit of work",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "money",
+    "bigint",
+    "multi-tenant",
+    "command-pattern"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

@@ -1,0 +1,416 @@
+---
+import { Code } from 'astro:components'
+import codeTheme from 'shiki/themes/github-dark-default.mjs'
+import '../styles/landing.css'
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const url = (path: string) => `${base}/${path}`
+const site = Astro.site ? new URL(import.meta.env.BASE_URL, Astro.site).href : undefined
+const repo = 'https://github.com/pimabill/pimacore'
+
+const title = 'pimacore: embedded ledger, invoicing and payments for TypeScript'
+const description =
+  'Embedded double-entry ledger, invoicing, payments, approvals and audit trail for TypeScript and Node.js. Runs inside your PostgreSQL, MySQL or SQLite transaction.'
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'pimacore',
+  description,
+  codeRepository: repo,
+  programmingLanguage: 'TypeScript',
+  runtimePlatform: 'Node.js',
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  ...(site ? { url: site } : {}),
+}
+
+const heroCode = `const erp = await createErp({
+  db: pgExecutor(pool),
+  modules: [ledger(), parties(), documents(), payments()],
+})
+
+await withTransaction(pool, async (client) => {
+  await client.query('insert into orders ...', [order.id])
+
+  // Same transaction as your order row.
+  // Roll back, and the invoice and its journal vanish too.
+  const invoice = await erp.withTx(pgExecutor(client))
+    .documents.issueInvoice(ctx, {
+      partyId: customer.id,
+      currency: 'USD',
+      idempotencyKey: \`order-\${order.id}\`,
+      lines: [{
+        description: 'Annual plan',
+        quantity: '1',
+        unitPrice: Money.fromDecimal('1200.00', 'USD'),
+        taxCode: 'VAT18',
+      }],
+    })
+})`
+
+const errorCode = `{
+  "code": "PERIOD_CLOSED",
+  "message": "Period 2026-03-01 to 2026-03-31 is closed; cannot post on 2026-03-14.",
+  "fix": "Post into an open period, or reopen the closed period with the ledger.period.reopen permission.",
+  "retryable": false,
+  "details": { "periodId": "01JF…", "occurredOn": "2026-03-14" }
+}`
+
+const faqs = [
+  {
+    q: 'Is pimacore a hosted accounting service?',
+    a: 'No. It is a TypeScript library. Its tables live in your own PostgreSQL, MySQL or SQLite database, and it writes inside transactions your code opens. Nothing leaves your infrastructure.',
+  },
+  {
+    q: 'Do I have to use every module?',
+    a: 'No. Install the modules you need, for example just the ledger. Audit is always on, because every change must be recorded.',
+  },
+  {
+    q: 'How does it work with my ORM?',
+    a: 'pimacore needs only a database client wrapped in an executor: pg, mysql2, better-sqlite3 or node:sqlite. Pass the client your ORM’s transaction uses to erp.withTx(), and pimacore writes inside that transaction.',
+  },
+  {
+    q: 'Can I query the data directly?',
+    a: 'Yes. The tables are documented, plain SQL tables. Read them for reports and analytics with any tool. Write through pimacore, so balances, numbering and audit stay correct.',
+  },
+  {
+    q: 'Does it handle multiple currencies and tenants?',
+    a: 'Yes. Money carries its currency and journals must balance per currency. Every row is tenant-scoped, with shared-table, schema-per-tenant and database-per-tenant placement.',
+  },
+  {
+    q: 'Is it production-ready?',
+    a: 'Not yet. It is pre-release and not yet on npm. The modules are implemented and tested on three engines, and the API may still change before 1.0.',
+  },
+]
+
+const modules = [
+  {
+    name: 'Ledger',
+    pkg: 'ledger',
+    text: 'Chart of accounts, periods with close and reopen, idempotent double-entry posting, reversals, balances, trial balance.',
+  },
+  {
+    name: 'Documents',
+    pkg: 'documents',
+    text: 'Invoices and bills with exact-decimal lines, per-line tax, gapless numbering, approval and posting rules.',
+  },
+  {
+    name: 'Payments',
+    pkg: 'payments',
+    text: 'Money in and out through suspense, allocated against documents. Partial payments and overpayments included.',
+  },
+  {
+    name: 'Approvals',
+    pkg: 'approvals',
+    text: 'Threshold rules, maker-checker, distinct approvers and role gates.',
+  },
+  {
+    name: 'Parties',
+    pkg: 'parties',
+    text: 'Customers and suppliers as one record with roles, addresses and contacts.',
+  },
+  {
+    name: 'Catalog',
+    pkg: 'catalog',
+    text: 'Products and services with exact prices and tax codes.',
+  },
+  {
+    name: 'Audit',
+    pkg: 'audit',
+    text: 'Append-only, hash-verified trail with Merkle anchors or a strict hash chain.',
+  },
+  {
+    name: 'Fields',
+    pkg: 'fields',
+    text: 'Typed custom fields on any record, validated and audited.',
+  },
+  { name: 'Settings', pkg: 'settings', text: 'Typed per-tenant settings and configuration.' },
+]
+
+const rebuilt = [
+  'An invoices table with a float total',
+  'A payments table that drifts from the invoices',
+  'A "ledger" that is really a balances column',
+  'Audit logging added after the first incident',
+  'Tenant filters remembered in most queries',
+  'Retries that charge twice',
+]
+
+const proofs = [
+  'Journals balance; replays never post twice, even under concurrent retries',
+  'Invoice → approve → post → pay → reverse reconciles to a zero trial balance',
+  'Editing, deleting or truncating audit events is detected',
+  'Number sequences stay gapless under concurrent use',
+  'A failed command undoes its writes and leaves your transaction usable',
+  'No query can return another tenant’s rows',
+]
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {site && <link rel="canonical" href={site} />}
+    <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
+    <link rel="sitemap" href={url('sitemap-index.xml')} />
+    <meta name="theme-color" content="#07130e" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {site && <meta property="og:url" content={site} />}
+    {site && <meta property="og:image" content={`${site}og.png`} />}
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {site && <meta name="twitter:image" content={`${site}og.png`} />}
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <script
+      type="application/ld+json"
+      set:html={JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      })}
+    />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href={url('')} aria-label="pimacore home">
+          <img src={url('favicon.svg')} alt="" width="28" height="28" />
+          <span>pimacore</span>
+        </a>
+        <nav aria-label="Primary">
+          <a href={url('start/introduction/')}>Docs</a>
+          <a href={url('concepts/transactions/')}>Concepts</a>
+          <a href={url('reference/api/readme/')}>API</a>
+          <a href={url('guides/ai-agents/')}>For agents</a>
+          <a class="nav-gh" href={repo} aria-label="pimacore on GitHub">
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>GitHub</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap hero-center">
+          <div class="hero-copy">
+            <a class="pill" href={url('start/introduction/')}><span>Pre-release</span> Open source · TypeScript · Apache-2.0</a>
+            <h1>The business core your app <span class="accent">shouldn’t rebuild.</span></h1>
+            <p class="lede">
+              A double-entry ledger, invoices, payments, approvals and a tamper-evident audit trail, as a
+              library. It lives in <strong>your</strong> database and commits inside <strong>your</strong> transaction.
+            </p>
+            <div class="cta">
+              <a class="btn btn-primary" href={url('start/quickstart/')}>Start building</a>
+              <a class="btn btn-ghost" href={url('start/introduction/')}>Read the docs</a>
+            </div>
+            <ul class="engines" aria-label="Supported databases">
+              <li>PostgreSQL</li>
+              <li>MySQL</li>
+              <li>SQLite</li>
+            </ul>
+          </div>
+          <div class="window" aria-label="Example: issuing an invoice inside your own transaction">
+            <div class="window-bar"><span></span><span></span><span></span><em>checkout.ts</em></div>
+            <Code code={heroCode} lang="ts" theme={codeTheme} />
+          </div>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="wrap stats">
+          <div><strong>1</strong><span>transaction: yours</span></div>
+          <div><strong>3</strong><span>SQL engines, one suite</span></div>
+          <div><strong>9</strong><span>business modules</span></div>
+          <div><strong>0</strong><span>services to run</span></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap split">
+          <div>
+            <h2>Every product that touches money rebuilds the same core.</h2>
+            <p class="muted">
+              Customers, invoices, payments, a ledger, approvals, an audit trail. Each team writes its own,
+              a little differently and a little wrong, and finds out at month end. pimacore builds it once,
+              the way an accountant expects, so you can spend your time on the product.
+            </p>
+          </div>
+          <ul class="rebuilt" aria-label="What teams usually rebuild">
+            {rebuilt.map((item) => <li>{item}</li>)}
+          </ul>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2 class="center">Embedded, not hosted</h2>
+          <p class="muted center narrow">
+            pimacore is a library. Its tables sit next to yours, and every write joins the transaction your
+            code already opened. There is nothing to deploy, sync or reconcile.
+          </p>
+          <div class="diagram" role="img" aria-label="Your application calls pimacore inside its own transaction; both write to your database">
+            <div class="d-app">
+              <span class="d-label">Your application</span>
+              <div class="d-row">
+                <span class="chip">orders</span><span class="chip">users</span><span class="chip chip-accent">erp.withTx(tx)</span>
+              </div>
+            </div>
+            <div class="d-arrow" aria-hidden="true">one transaction ↓</div>
+            <div class="d-db">
+              <span class="d-label">Your database</span>
+              <div class="d-row">
+                <span class="chip">orders</span><span class="chip">users</span>
+                <span class="chip chip-accent">ledger_journal</span><span class="chip chip-accent">document</span>
+                <span class="chip chip-accent">payment</span><span class="chip chip-accent">audit_event</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2 class="center">Correct by construction</h2>
+          <div class="grid3">
+            <article class="card">
+              <h3>Atomic with your data</h3>
+              <p>Invoices, journal entries, audit and outbox events commit or roll back with your own rows. No two-phase commit, no reconciliation jobs.</p>
+            </article>
+            <article class="card">
+              <h3>Exact money</h3>
+              <p><code>bigint</code> minor units, explicit rounding, journals that must balance, and allocation that never loses a cent.</p>
+            </article>
+            <article class="card">
+              <h3>Audited, always</h3>
+              <p>Every change records a hash-verified event with its actor. <code>audit.verify()</code> detects edits, deletions and truncation.</p>
+            </article>
+            <article class="card">
+              <h3>Safe to retry</h3>
+              <p>Idempotency keys on every write that can race. A lost race returns <code>RETRYABLE_CONFLICT</code>, and the retry replays instead of posting twice.</p>
+            </article>
+            <article class="card">
+              <h3>Multi-tenant</h3>
+              <p>Shared tables, schema-per-tenant or database-per-tenant with the same code. A query without a tenant cannot be built.</p>
+            </article>
+            <article class="card">
+              <h3>Extensible</h3>
+              <p>Packs add modules through the same contract the built-in modules use: schema, commands, permissions and events.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2 class="center">Nine modules. Install what you need.</h2>
+          <div class="modules">
+            {modules.map((m) => (
+              <a class="module" href={url(`reference/api/${m.pkg}/readme/`)}>
+                <span class="module-name">{m.name}</span>
+                <span class="module-pkg">@pimacore/{m.pkg}</span>
+                <p>{m.text}</p>
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="section agents">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">Built for developers and their agents</p>
+            <h2>An API an AI agent can use correctly, with guardrails when it doesn’t.</h2>
+            <ul class="ticks">
+              <li><strong>Docs in one request.</strong> <a href={url('llms.txt')}>/llms.txt</a> and <a href={url('llms-full.txt')}>/llms-full.txt</a> give assistants the whole guide.</li>
+              <li><strong>Errors that say how to fix them.</strong> A stable <code>code</code>, a <code>fix</code> and a <code>retryable</code> flag on every failure.</li>
+              <li><strong>Schemas, not prose.</strong> Operations defined as commands export their input as JSON Schema through <code>erp.describe()</code>, ready for forms, OpenAPI and tool definitions.</li>
+              <li><strong>Guardrails for automated writes.</strong> Permissions, maker-checker approvals and an actor on every audit event.</li>
+            </ul>
+            <a class="btn btn-ghost" href={url('guides/ai-agents/')}>Working with AI agents →</a>
+          </div>
+          <div class="window">
+            <div class="window-bar"><span></span><span></span><span></span><em>ErpError</em></div>
+            <Code code={errorCode} lang="json" theme={codeTheme} wrap />
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap split">
+          <div>
+            <h2>Proof, not promises.</h2>
+            <p class="muted">
+              Every guarantee is a test that runs on PostgreSQL, MySQL and SQLite, both with database
+              constraints and without them, so correctness never depends on one engine’s features.
+            </p>
+            <a class="btn btn-ghost" href={url('reference/conformance/')}>How support is tested →</a>
+          </div>
+          <ul class="ticks proof">
+            {proofs.map((p) => <li>{p}</li>)}
+          </ul>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap faq">
+          <h2 class="center">Questions developers ask</h2>
+          {faqs.map((f) => (
+            <details>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="wrap final-inner">
+          <h2>Stop rebuilding the books. Ship the product.</h2>
+          <p>Run the full invoice → approve → pay flow on SQLite in under a minute.</p>
+          <a class="btn btn-primary btn-lg" href={url('start/quickstart/')}>Start building</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-grid">
+        <div>
+          <a class="brand" href={url('')}><img src={url('favicon.svg')} alt="" width="24" height="24" /><span>pimacore</span></a>
+          <p class="muted small">Embedded business core for TypeScript. Apache-2.0.</p>
+        </div>
+        <nav aria-label="Documentation">
+          <h4>Docs</h4>
+          <a href={url('start/introduction/')}>Introduction</a>
+          <a href={url('start/installation/')}>Installation</a>
+          <a href={url('start/quickstart/')}>Quickstart</a>
+          <a href={url('reference/api/readme/')}>API reference</a>
+        </nav>
+        <nav aria-label="Concepts">
+          <h4>Concepts</h4>
+          <a href={url('concepts/transactions/')}>Your transaction</a>
+          <a href={url('concepts/money/')}>Money</a>
+          <a href={url('concepts/tenancy/')}>Tenancy</a>
+          <a href={url('concepts/errors/')}>Errors</a>
+        </nav>
+        <nav aria-label="Project">
+          <h4>Project</h4>
+          <a href={repo}>GitHub</a>
+          <a href={`${repo}/issues`}>Issues</a>
+          <a href={url('guides/writing-a-pack/')}>Write a pack</a>
+          <a href={url('llms.txt')}>llms.txt</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -2,6 +2,24 @@
   "name": "pimacore",
   "version": "0.0.0",
   "description": "The business core your app shouldn't rebuild: parties, documents, ledger, payments, approvals and audit, embedded in your database and inside your transaction.",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "ledger",
+    "double-entry",
+    "invoicing",
+    "payments",
+    "approvals",
+    "audit-trail",
+    "multi-tenant",
+    "bookkeeping"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {
@@ -30,15 +48,6 @@
   "engines": {
     "node": ">=22.13"
   },
-  "keywords": [
-    "ledger",
-    "double-entry",
-    "accounting",
-    "invoicing",
-    "erp",
-    "audit",
-    "typescript"
-  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit"

@@ -2,6 +2,18 @@
   "name": "@pimacore/testing",
   "version": "0.0.0",
   "description": "JSON vector runner, guards-free profile and conformance suite",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "conformance",
+    "test-vectors"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

@@ -28,14 +28,38 @@ const apiPackages = [
   'testing',
 ]
 
+const siteUrl = `${site}${base === '/' ? '' : base}`
+const description =
+  'Embedded double-entry ledger, invoicing, payments, approvals and audit trail for TypeScript and Node.js. Runs inside your PostgreSQL, MySQL or SQLite transaction.'
+
+// Structured data so search engines understand what the site is about.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'pimacore',
+  description,
+  codeRepository: repo,
+  programmingLanguage: 'TypeScript',
+  runtimePlatform: 'Node.js',
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
+  url: siteUrl,
+}
+
 export default defineConfig({
   site,
   base,
   integrations: [
     starlight({
       title: 'pimacore',
-      description:
-        'The business core your app shouldn’t rebuild: ledger, documents, payments, approvals and audit, embedded in your database and your transaction.',
+      description,
+      head: [
+        { tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/og.png` } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
+        { tag: 'meta', attrs: { name: 'twitter:image', content: `${siteUrl}/og.png` } },
+        { tag: 'script', attrs: { type: 'application/ld+json' }, content: JSON.stringify(jsonLd) },
+      ],
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/theme.css'],
@@ -83,6 +107,7 @@ export default defineConfig({
           items: [
             { label: 'Writing a pack', slug: 'guides/writing-a-pack' },
             { label: 'Writing an adapter', slug: 'guides/writing-an-adapter' },
+            { label: 'Working with AI agents', slug: 'guides/ai-agents' },
           ],
         },
         {

@@ -10,6 +10,10 @@ description: Install pimacore, connect your database and run the migrations.
 
 ## Install
 
+:::caution[Not yet on npm]
+pimacore is pre-release and not yet published. To try it today, clone [the repository](https://github.com/pimabill/pimacore), run `pnpm install`, and use the workspace packages, or run the quickstart example. The commands below are what installation will look like after the first release.
+:::
+
 ```bash
 pnpm add pimacore
 # plus the driver you already use: pg, mysql2, better-sqlite3, or node:sqlite (built in)

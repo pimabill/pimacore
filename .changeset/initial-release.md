@@ -17,7 +17,7 @@
 First release: an embeddable business core that runs inside the host application's own database transaction, on PostgreSQL, MySQL and SQLite.
 
 - **`pimacore`**: one `createErp` that installs audit and custom fields, wires the outbox and number sequences, and exposes `migrate()`.
-- **`@pimacore/core`**: ids, exact `Money`, clock, typed errors with fix hints, permissions, tenancy, and the module registry. State changes run as commands: permission check, input validation, handler, audit and events, inside a savepoint. A command cannot change state without an audit entry. `s` builds typed input schemas with JSON Schema export, and `erp.describe()` lists every command and query.
+- **`@pimacore/core`**: ids, exact `Money`, clock, typed errors with fix hints, permissions, tenancy, and the module registry. Commands: permission check, input validation, handler, audit and events, inside a savepoint; a command cannot change state without an audit entry. `s` builds typed input schemas with JSON Schema export, and `erp.describe()` lists every command and query.
 - **`@pimacore/storage`**: executors for `pg`, `mysql2`, `better-sqlite3` and `node:sqlite`; a portable schema DSL; resumable, checksummed migrations compiled for the `full` or `guardless` profile; tenant-scoped queries; a transactional outbox; and gapless per-tenant number sequences.
 - **`@pimacore/ledger`**: chart of accounts, periods with close/reopen and snapshots, idempotent double-entry posting, reversals, versioned posting rules, balances and trial balance.
 - **`@pimacore/audit`**: an append-only, hash-verified trail with Merkle anchors or a strict hash chain, plus `verify`, `timeline` and export.

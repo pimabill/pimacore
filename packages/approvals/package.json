@@ -2,6 +2,19 @@
   "name": "@pimacore/approvals",
   "version": "0.0.0",
   "description": "Maker-checker rules, thresholds, approver counts and decisions",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "approvals",
+    "maker-checker",
+    "workflow"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

@@ -2,6 +2,19 @@
   "name": "@pimacore/catalog",
   "version": "0.0.0",
   "description": "Minimal products and services: code, unit, price, tax code",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "products",
+    "catalog",
+    "pricing"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

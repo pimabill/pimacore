@@ -2,6 +2,22 @@
   "name": "@pimacore/ledger",
   "version": "0.0.0",
   "description": "Accounts, journals, periods, balances, snapshots and reports",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "ledger",
+    "double-entry",
+    "bookkeeping",
+    "general-ledger",
+    "journal",
+    "trial-balance"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

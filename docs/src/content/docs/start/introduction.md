@@ -22,7 +22,7 @@ It is **embedded**, not hosted. You give pimacore a database client, and it read
 ## Principles
 
 - **Your transaction, your database.** pimacore never begins, commits or rolls back. It joins the transaction you hand it.
-- **Correct by construction.** Every state change runs through one pipeline that checks permissions, validates input, and records audit. Journals always balance. Money is never a float.
+- **Correct by construction.** Every change is permission-checked, validated and audited. Journals always balance. Money is never a float.
 - **Same behaviour on every engine.** PostgreSQL, MySQL and SQLite pass the same conformance suite, with and without database-level guards.
 - **Explicit over clever.** Posting rules have no silent defaults, errors say how to fix them, and retries are safe because every write is idempotent.
 

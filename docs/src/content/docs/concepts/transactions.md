@@ -32,9 +32,11 @@ Every module on `tx` writes through that one client: documents, ledger entries, 
 
 `withTx` is cheap. It returns a new handle bound to the executor and leaves the original untouched, so create one per transaction.
 
-## Commands are atomic on their own
+## When a call fails
 
-Each pimacore operation runs inside a savepoint within your transaction. If an operation fails, its own writes are undone and **your transaction stays usable**. This holds even on PostgreSQL, where a failed statement would otherwise abort the whole transaction. You decide whether to continue, retry or roll back.
+Treat a failed pimacore call like any failed statement in your transaction: roll the transaction back, then retry if `error.retryable` is true. On PostgreSQL in particular, a failed statement aborts the rest of the transaction.
+
+Operations defined as commands go further: each runs inside a savepoint, so if it fails, its own writes are undone and your transaction stays usable on every engine.
 
 ## Retries
 

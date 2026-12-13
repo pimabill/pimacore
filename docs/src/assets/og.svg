@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="og-title">
+  <title id="og-title">pimacore: the business core your app shouldn't rebuild</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07130e"/>
+      <stop offset="1" stop-color="#0d2a1f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g transform="translate(80 80) scale(3)">
+    <rect x="2" y="2" width="28" height="28" rx="7" fill="#1f9d6f"/>
+    <path d="M9 23V9h7.5a4.5 4.5 0 0 1 0 9H9" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M18 23h5" stroke="#b8f0d8" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <text x="190" y="140" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" fill="#ffffff">pimacore</text>
+  <text x="80" y="290" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">The business core your app</text>
+  <text x="80" y="370" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">shouldn’t rebuild.</text>
+  <text x="80" y="450" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#b8f0d8">Ledger · invoices · payments · approvals · audit</text>
+  <text x="80" y="500" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#b8f0d8">Embedded in your database, inside your transaction.</text>
+  <text x="80" y="570" font-family="Consolas, Menlo, monospace" font-size="26" fill="#7fbfa3">TypeScript · PostgreSQL · MySQL · SQLite · Apache-2.0</text>
+</svg>

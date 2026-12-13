@@ -2,6 +2,19 @@
   "name": "@pimacore/storage",
   "version": "0.0.0",
   "description": "Storage port, dialect capabilities, Kysely driver, portable schema DSL, migrations",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "kysely",
+    "migrations",
+    "sql"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

@@ -43,7 +43,7 @@ Every business system rebuilds the same records and money logic, slightly differ
 
 ## Status
 
-Pre-release. APIs may change before 1.0.
+Pre-release: not yet published to npm, and APIs may change before 1.0. The modules are implemented and tested on PostgreSQL, MySQL and SQLite.
 
 ## Packages
 

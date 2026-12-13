@@ -2,6 +2,17 @@
   "name": "@pimacore/fields",
   "version": "0.0.0",
   "description": "Tenant-scoped custom field definitions and typed values",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "custom-fields"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

@@ -105,4 +105,4 @@ pnpm --filter @pimacore/example-quickstart start
 
 </Steps>
 
-Every call above is permission-checked, validated, audited and idempotent. In a real application, wrap related calls in your own transaction with [`erp.withTx`](../../concepts/transactions/).
+Every call above is permission-checked, validated and audited, and the writes that can race are idempotent. In a real application, wrap related calls in your own transaction with [`erp.withTx`](../../concepts/transactions/).

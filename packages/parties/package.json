@@ -2,6 +2,19 @@
   "name": "@pimacore/parties",
   "version": "0.0.0",
   "description": "People and organisations, roles, addresses and contacts",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "customers",
+    "suppliers",
+    "crm"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

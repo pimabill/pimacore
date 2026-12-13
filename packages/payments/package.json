@@ -2,6 +2,20 @@
   "name": "@pimacore/payments",
   "version": "0.0.0",
   "description": "Money in and out, allocation to documents, partial and over-payment",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "payments",
+    "allocation",
+    "receivables",
+    "payables"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

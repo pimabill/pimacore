@@ -1,9 +1,9 @@
 ---
 title: Commands and audit
-description: Every change runs through one pipeline that checks, validates and records it.
+description: How pimacore checks permissions, validates input and records audit, and the command pipeline that enforces it.
 ---
 
-Every state change in pimacore is a **command**, and every read is a **query**. Both run through one kernel pipeline:
+Every change in pimacore is permission-checked, validated and recorded in the audit trail. **Commands** are how the kernel makes that structural: an operation defined as a command (or a read, defined as a **query**) runs through one pipeline:
 
 1. **Permission**: the context must hold the command's permission, or the call fails with `FORBIDDEN`.
 2. **Validation**: input is parsed against the command's schema. Unknown fields are rejected, and errors name the failing path (`lines[1].amount`).
@@ -11,7 +11,7 @@ Every state change in pimacore is a **command**, and every read is a **query**. 
 4. **Audit**: the change is written to the audit trail, with its actor.
 5. **Events**: domain events go to the transactional outbox.
 
-A command that would change state without recording an audit entry is refused. Audit is a property of the system, not a convention each method has to remember.
+A command that would change state without recording an audit entry is refused, so audit is a property of the system rather than a convention each method has to remember. Packs define their operations as commands, and the built-in modules are moving onto the same pipeline.
 
 ## Context
 
@@ -59,7 +59,7 @@ await createErp({
 
 ## Describe
 
-`erp.describe()` returns the installed modules, permissions, events and every operation, with its permission and its input as JSON Schema. Use it to generate API docs, forms or tool definitions.
+`erp.describe()` returns the installed modules, their permissions and events, and every operation defined as a command or query, with its permission and its input as JSON Schema. Use it to generate API docs, forms or tool definitions.
 
 ```ts
 for (const op of erp.describe().operations) {

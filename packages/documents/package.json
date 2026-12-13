@@ -2,6 +2,21 @@
   "name": "@pimacore/documents",
   "version": "0.0.0",
   "description": "Quotes, orders, invoices, bills, credit notes and receipts",
+  "keywords": [
+    "typescript",
+    "nodejs",
+    "erp",
+    "accounting",
+    "postgresql",
+    "mysql",
+    "sqlite",
+    "embedded",
+    "invoicing",
+    "invoices",
+    "bills",
+    "tax",
+    "vat"
+  ],
   "license": "Apache-2.0",
   "homepage": "https://pimabill.github.io/pimacore",
   "repository": {

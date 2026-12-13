@@ -32,6 +32,8 @@ const alias = {
       path.resolve(here, `packages/${name}/src/index.ts`),
     ]),
   ),
+  // The registry's components import each other the way an app's do.
+  '@/': `${path.resolve(here, 'registry/src')}/`,
   // The umbrella package, as integrations import it.
   pimacore: path.resolve(here, 'packages/pimacore/src/index.ts'),
 }
@@ -45,6 +47,7 @@ export default defineConfig({
       'integrations/*/test/**/*.test.ts',
       'packages/*/src/**/*.test.ts',
       'scripts/**/*.test.ts',
+      'registry/test/**/*.test.tsx',
     ],
     globals: false,
     // Integration tests migrate a full schema per boot; under parallel load the

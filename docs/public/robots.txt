@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pimabill.github.io/pimacore/sitemap-index.xml
+Sitemap: https://core.pimabill.com/sitemap-index.xml

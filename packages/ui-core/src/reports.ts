@@ -99,8 +99,8 @@ export const defaultStatementLabels: StatementLabels = {
 
 export interface StatementOptions {
   /** Translate or rename any label. */
-  readonly labels?: Partial<StatementLabels>
-  readonly registry?: CurrencyRegistry
+  readonly labels?: Partial<StatementLabels> | undefined
+  readonly registry?: CurrencyRegistry | undefined
 }
 
 /** A profit and loss statement as rows: income, expenses, net income. */
@@ -180,7 +180,7 @@ export interface AgingTable {
 
 export function agingTable(
   report: AgingReportLike,
-  options: { readonly registry?: CurrencyRegistry } = {},
+  options: { readonly registry?: CurrencyRegistry | undefined } = {},
 ): AgingTable {
   const money = (minor: string, currency: string) => Money.of(minor, currency, options.registry)
   return {

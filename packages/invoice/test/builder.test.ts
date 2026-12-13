@@ -3,8 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   computeInvoice,
   createInvoiceDraft,
+  draftDocument,
   draftToRequest,
   invoiceDraftReducer,
+  invoiceView,
+  renderInvoice,
 } from '../src/index'
 
 const taxCodes = [{ code: 'VAT18', name: 'VAT', rateBps: 1800 }]
@@ -160,5 +163,42 @@ describe('invoice draft', () => {
       metadata: { project: 'apollo', notes: 'Thanks' },
     })
     expect(ErpError).toBeDefined()
+  })
+
+  it('previews a draft as a document, leaving out lines not yet readable', () => {
+    let draft = createInvoiceDraft({
+      currency: 'USD',
+      partyId: 'p1',
+      lines: 0,
+      locale: 'en-US',
+      occurredOn: '2026-04-01',
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Ready', quantity: '2', unitPrice: '10', taxCode: 'VAT18' },
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Half typed', quantity: '2', unitPrice: '1x' },
+    })
+    draft = invoiceDraftReducer(draft, { type: 'set', patch: { notes: 'Preview me' } })
+    const document = draftDocument(draft, computeInvoice(draft, { taxCodes }), { series: 'INV' })
+    expect(document).toMatchObject({
+      status: 'draft',
+      number: null,
+      metadata: { notes: 'Preview me' },
+    })
+    expect(document.lines.map((line) => line.description)).toEqual(['Ready'])
+    expect(document.total.toDecimalString()).toBe('23.60')
+    const page = renderInvoice(
+      invoiceView(document, {
+        seller: { name: 'S' },
+        buyer: { name: 'B' },
+        locale: 'en-US',
+        taxCodes,
+      }),
+    )
+    expect(page).toContain('Preview me')
+    expect(page).toContain('pc-stamp-draft')
   })
 })

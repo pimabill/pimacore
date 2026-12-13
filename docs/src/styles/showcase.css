@@ -1,0 +1,108 @@
+/*
+ * Tailwind and the shadcn tokens for the component showcase only. Utilities
+ * are unlayered, and the resets below have zero specificity, so the landing
+ * page's element styles never reach inside .pc-showcase and utilities win.
+ */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+
+@source "../../../registry/src";
+@source "../components/showcase";
+
+/* Dark mode follows a .dark class, as in shadcn apps, not the landing page's colour scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+.pc-showcase {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.52 0.12 163);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0.08 163);
+  color-scheme: light;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:where(.pc-showcase) *,
+:where(.pc-showcase) ::before,
+:where(.pc-showcase) ::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid var(--border);
+}
+
+:where(.pc-showcase) :is(h1, h2, h3, h4, p) {
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: normal;
+  line-height: inherit;
+}
+
+:where(.pc-showcase) :is(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+:where(.pc-showcase) button {
+  cursor: pointer;
+}
+
+:where(.pc-showcase) table {
+  border-collapse: collapse;
+}
+
+:where(.pc-showcase) :focus-visible {
+  outline-color: var(--ring);
+}
+
+:where(.pc-showcase) code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}

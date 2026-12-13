@@ -1,0 +1,38 @@
+{
+  "name": "@pimacore/registry",
+  "private": true,
+  "type": "module",
+  "description": "shadcn-style React components for PimaCore, served as a shadcn registry",
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pimacore/client": "workspace:*",
+    "@pimacore/core": "workspace:*",
+    "@pimacore/invoice": "workspace:*",
+    "@pimacore/ui-core": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.91.0",
+    "radix-ui": "^1.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@pimacore/audit": "workspace:*",
+    "@pimacore/http": "workspace:*",
+    "@pimacore/ledger": "workspace:*",
+    "@pimacore/parties": "workspace:*",
+    "@pimacore/test-kit": "workspace:*",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
+    "pimacore": "workspace:*",
+    "shadcn": "^4.24.1",
+    "tsx": "catalog:"
+  }
+}

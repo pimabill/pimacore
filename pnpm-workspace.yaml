@@ -3,6 +3,7 @@ packages:
   - examples/*
   - integrations/*
   - docs
+  - registry
 
 catalog:
   "@biomejs/biome": ^2.0.0

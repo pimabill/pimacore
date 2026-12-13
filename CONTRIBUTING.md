@@ -4,7 +4,7 @@ Thanks for helping. This project is small on purpose and strict on correctness: 
 
 ## Before you start
 
-- Read the [pack guide](https://pimabill.github.io/pimacore/guides/writing-a-pack/): core modules follow the same contract as packs.
+- Read the [pack guide](https://core.pimabill.com/guides/writing-a-pack/): core modules follow the same contract as packs.
 - For a feature, open an issue first. Core holds only what nearly every business needs and what is neutral across countries and industries; anything else belongs in a pack.
 - For a bug, include the engine, version, placement (shared/schema/database/single) and a minimal reproduction.
 

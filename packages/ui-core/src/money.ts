@@ -4,11 +4,11 @@ export interface MoneyFormatOptions {
   /** BCP 47 locale(s). Defaults to the runtime's. */
   readonly locale?: string | readonly string[] | undefined
   /** How the currency shows. `none` prints the number alone. Default `symbol`. */
-  readonly display?: 'symbol' | 'narrowSymbol' | 'code' | 'name' | 'none'
+  readonly display?: 'symbol' | 'narrowSymbol' | 'code' | 'name' | 'none' | undefined
   /** When a sign shows. Default `auto` (negatives only). */
-  readonly sign?: 'auto' | 'always' | 'exceptZero' | 'negative' | 'never'
+  readonly sign?: 'auto' | 'always' | 'exceptZero' | 'negative' | 'never' | undefined
   /** Negative amounts in parentheses, as accountants write them. */
-  readonly accounting?: boolean
+  readonly accounting?: boolean | undefined
   /** For currencies beyond ISO 4217. */
   readonly registry?: CurrencyRegistry | undefined
 }

@@ -1,15 +1,17 @@
+import { fileURLToPath } from 'node:url'
+import react from '@astrojs/react'
 import starlight from '@astrojs/starlight'
+import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc'
 
 const repo = 'https://github.com/pimabill/pimacore'
 
-// Served from GitHub Pages until a custom domain is ready. To move to a
-// domain at its root, set PIMACORE_DOCS_SITE=https://<domain> and
-// PIMACORE_DOCS_BASE=/ (and add public/CNAME). Astro prefixes root-relative
-// content links with `base`, so pages link to /start/... either way.
-const site = process.env.PIMACORE_DOCS_SITE ?? 'https://pimabill.github.io'
-const base = process.env.PIMACORE_DOCS_BASE ?? '/pimacore'
+// Served at the root of core.pimabill.com. For a preview elsewhere, such as
+// a fork's GitHub Pages, set PIMACORE_DOCS_SITE and PIMACORE_DOCS_BASE (e.g.
+// /pimacore). Astro prefixes root-relative content links with `base`.
+const site = process.env.PIMACORE_DOCS_SITE ?? 'https://core.pimabill.com'
+const base = process.env.PIMACORE_DOCS_BASE ?? '/'
 
 // Packages documented in the API reference. The umbrella re-exports these,
 // so it is not listed separately.
@@ -49,10 +51,29 @@ const jsonLd = {
   url: siteUrl,
 }
 
+// The landing page's component showcase runs the registry's components and
+// the packages from source, so the site never needs a package build first.
+const fromRoot = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
+const pimacorePackages = ['core', 'client', 'ui-core', 'invoice']
+
 export default defineConfig({
   site,
   base,
+  vite: {
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: [
+        { find: /^@\//, replacement: `${fromRoot('registry/src')}/` },
+        ...pimacorePackages.map((name) => ({
+          find: `@pimacore/${name}`,
+          replacement: fromRoot(`packages/${name}/src/index.ts`),
+        })),
+      ],
+      dedupe: ['react', 'react-dom'],
+    },
+  },
   integrations: [
+    react(),
     starlight({
       title: 'PimaCore',
       description,
@@ -114,6 +135,7 @@ export default defineConfig({
             { label: 'Financial reports', slug: 'guides/reports' },
             { label: 'HTTP API', slug: 'guides/http-api' },
             { label: 'Typed client', slug: 'guides/client' },
+            { label: 'Components', slug: 'guides/components' },
             { label: 'Building interfaces', slug: 'guides/ui-core' },
             { label: 'Invoice builder and templates', slug: 'guides/invoices' },
             { label: 'Using Prisma', slug: 'guides/prisma' },

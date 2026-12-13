@@ -16,15 +16,15 @@ export const modern: InvoiceTemplate = {
 .pc-modern .pc-parties{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
 .pc-modern .pc-card{background:var(--pc-surface);border-radius:var(--pc-radius);padding:12px 14px}
 .pc-modern .pc-lines th{border-bottom:2px solid var(--pc-accent)}
+.pc-modern .pc-band .pc-stamp{position:static;transform:none;display:inline-block;margin-left:10px;vertical-align:middle;font-size:.45em;letter-spacing:.12em;border-width:1.5px;padding:2px 8px;opacity:.9;color:inherit}
 `,
   body: (view) => html`<div class="pc-modern">
-${stamp(view)}
 <div class="pc-top">
   <div>${view.logoUrl ? html`<img class="pc-logo" src="${view.logoUrl}" alt="${view.seller.name}">` : html`<h2>${view.seller.name}</h2>`}</div>
   ${meta(view)}
 </div>
 <div class="pc-band">
-  <div><p class="pc-label">${view.number}</p><h1>${view.title}</h1></div>
+  <div><p class="pc-label">${view.number}</p><h1>${view.title}${stamp(view)}</h1></div>
   <div><p class="pc-label">${view.hasPayments ? view.labels.balanceDue : view.labels.total}</p><p class="pc-due-amount">${view.hasPayments ? view.balanceDue : view.total}</p></div>
 </div>
 <section class="pc-parties">

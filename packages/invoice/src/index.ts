@@ -17,6 +17,7 @@ export {
   type DraftLine,
   type DraftTaxTotal,
   type DraftTotals,
+  draftDocument,
   draftFromDocument,
   draftToRequest,
   type InvoiceDraft,

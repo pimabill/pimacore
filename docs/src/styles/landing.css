@@ -781,3 +781,17 @@ p {
     font-size: 2rem;
   }
 }
+
+#components .pc-showcase {
+  margin-top: 32px;
+  text-align: left;
+}
+
+.showcase-more {
+  margin-top: 20px;
+}
+
+.showcase-more a {
+  color: var(--accent);
+  text-decoration: none;
+}

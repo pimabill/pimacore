@@ -179,6 +179,7 @@
       "createInvoiceDraft: function",
       "defaultInvoiceLabels: object",
       "defineTheme: function",
+      "draftDocument: function",
       "draftFromDocument: function",
       "draftToRequest: function",
       "escapeHtml: function",

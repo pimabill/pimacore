@@ -60,12 +60,13 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 
 ## Documentation
 
-**[pimabill.github.io/pimacore](https://pimabill.github.io/pimacore)**
+**[core.pimabill.com](https://core.pimabill.com)**
 
-- [Quickstart](https://pimabill.github.io/pimacore/start/quickstart/): invoice → approve → pay, with books that reconcile
-- [Your transaction](https://pimabill.github.io/pimacore/concepts/transactions/): how PimaCore joins the transaction you own
-- [Writing a pack](https://pimabill.github.io/pimacore/guides/writing-a-pack/): add your own module
-- [API reference](https://pimabill.github.io/pimacore/reference/api/readme/)
+- [Quickstart](https://core.pimabill.com/start/quickstart/): invoice → approve → pay, with books that reconcile
+- [Your transaction](https://core.pimabill.com/concepts/transactions/): how PimaCore joins the transaction you own
+- [Components](https://core.pimabill.com/guides/components/): shadcn invoice builder, invoice templates, statements and aging
+- [Writing a pack](https://core.pimabill.com/guides/writing-a-pack/): add your own module
+- [API reference](https://core.pimabill.com/reference/api/readme/)
 
 ## Development
 

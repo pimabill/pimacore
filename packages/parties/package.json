@@ -16,7 +16,7 @@
     "crm"
   ],
   "license": "Apache-2.0",
-  "homepage": "https://pimabill.github.io/pimacore",
+  "homepage": "https://core.pimabill.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pimabill/pimacore.git",

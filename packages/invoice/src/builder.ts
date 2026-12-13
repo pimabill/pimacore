@@ -6,6 +6,7 @@ import {
   Money,
 } from '@pimacore/core'
 import { formatMoney, parseMoney, today } from '@pimacore/ui-core'
+import type { RenderableDocument } from './view'
 
 export type DocumentKind = 'invoice' | 'bill' | 'credit_note' | 'receipt' | 'quote' | 'order'
 
@@ -488,4 +489,57 @@ function normaliseQuantity(text: string, locale: string | undefined): string | n
   const whole = (match[1] ?? '0').replace(/^0+(?=\d)/, '')
   if (/^0*$/.test(whole + fraction)) return null
   return fraction === '' ? whole : `${whole}.${fraction}`
+}
+
+/**
+ * A draft as a document, for previewing it with `invoiceView` and
+ * `renderInvoice` before it is saved. Lines that cannot be read yet are left
+ * out; the number shows as a draft.
+ */
+export function draftDocument(
+  draft: InvoiceDraft,
+  totals: DraftTotals,
+  options: { readonly series?: string; readonly registry?: CurrencyRegistry } = {},
+): RenderableDocument {
+  const registry = options.registry ?? defaultCurrencies
+  const locale = draft.locale ?? undefined
+  const zero = Money.zero(draft.currency, registry)
+  const lines = draft.lines.flatMap((line, index) => {
+    const computed = totals.lines[index]
+    const quantity = normaliseQuantity(line.quantity, locale)
+    const price = parseMoney(line.unitPrice, draft.currency, { locale, registry })
+    if (computed?.amount == null || computed.tax === null || quantity === null || !price.ok) {
+      return []
+    }
+    return [
+      {
+        description: line.description,
+        quantity,
+        unitPrice: price.value,
+        amount: computed.amount,
+        tax: computed.tax,
+        taxCode: line.taxCode === '' ? null : line.taxCode,
+      },
+    ]
+  })
+  const metadata: Record<string, unknown> = { ...draft.metadata }
+  if (draft.reference.trim() !== '') metadata.reference = draft.reference.trim()
+  if (draft.notes.trim() !== '') metadata.notes = draft.notes.trim()
+  if (draft.terms.trim() !== '') metadata.terms = draft.terms.trim()
+  return {
+    type: draft.type,
+    series: options.series ?? draft.series ?? '',
+    number: null,
+    currency: draft.currency,
+    status: 'draft',
+    occurredOn: draft.occurredOn,
+    dueOn: draft.dueOn,
+    subtotal: totals.subtotal,
+    tax: totals.tax,
+    total: totals.total,
+    paid: zero,
+    outstanding: totals.total,
+    metadata,
+    lines,
+  }
 }

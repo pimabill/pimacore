@@ -1,0 +1,19 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@pimacore/core": ["../packages/core/src/index.ts"],
+      "@pimacore/client": ["../packages/client/src/index.ts"],
+      "@pimacore/ui-core": ["../packages/ui-core/src/index.ts"],
+      "@pimacore/invoice": ["../packages/invoice/src/index.ts"],
+      "pimacore": ["../packages/pimacore/src/index.ts"],
+      "@pimacore/*": ["../packages/*/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "scripts/**/*.ts"]
+}

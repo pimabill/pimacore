@@ -1,0 +1,12 @@
+{/* Starlight's theme bootstrap, inlined to avoid a flash, defaulting first visits to light as the rest of the site is. A choice of Auto or Dark is kept. */}
+<script is:inline>
+	(() => {
+		const key = 'starlight-theme'
+		const storage = typeof localStorage !== 'undefined' ? localStorage : null
+		if (storage && storage.getItem(key) === null) storage.setItem(key, 'light')
+		const stored = storage ? storage.getItem(key) : 'light'
+		const theme =
+			stored || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark'
+	})()
+</script>

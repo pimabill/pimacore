@@ -88,6 +88,17 @@ export default defineConfig({
       logo: { src: './src/assets/logo.svg' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/theme.css'],
+      components: { ThemeProvider: './src/components/docs/ThemeProvider.astro' },
+      expressiveCode: {
+        themes: ['github-dark-default', 'github-light-default'],
+        styleOverrides: {
+          borderRadius: '9px',
+          borderColor: 'var(--sl-color-hairline)',
+          codeFontFamily: 'var(--sl-font-mono)',
+          uiFontFamily: 'var(--sl-font)',
+          frames: { shadowColor: 'transparent', terminalTitlebarDotsOpacity: '0' },
+        },
+      },
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
       editLink: { baseUrl: `${repo}/edit/main/docs/` },
       lastUpdated: true,

@@ -1,15 +1,198 @@
-/* Brand: a deep ledger green with a warm accent. Starlight derives the rest. */
+/*
+ * The docs in the site's look: paper, ink and one ledger green, a serif for
+ * headings and IBM Plex for text, code and figures. Dark mode is warm ink.
+ */
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
 :root {
-  --sl-color-accent-low: #0b2e22;
-  --sl-color-accent: #1f9d6f;
-  --sl-color-accent-high: #b8f0d8;
-  --sl-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pc-serif: "Newsreader Variable", "Iowan Old Style", "Charter", Georgia, serif;
+  --sl-font: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* Dark: warm ink. */
+  --sl-color-white: #f4f2ec;
+  --sl-color-gray-1: #e6e3da;
+  --sl-color-gray-2: #c9c5ba;
+  --sl-color-gray-3: #9a968c;
+  --sl-color-gray-4: #6c6960;
+  --sl-color-gray-5: #3a3833;
+  --sl-color-gray-6: #24231f;
+  --sl-color-black: #171614;
+  --sl-color-accent-low: #12302a;
+  --sl-color-accent: #5cc49b;
+  --sl-color-accent-high: #c6eedb;
 }
 
-:root[data-theme="light"] {
-  --sl-color-accent-low: #d4f5e6;
-  --sl-color-accent: #137a55;
-  --sl-color-accent-high: #0b3d2b;
+:root[data-theme="light"],
+[data-theme="light"] ::backdrop {
+  --sl-color-white: #16181b;
+  --sl-color-gray-1: #24272b;
+  --sl-color-gray-2: #3a3e44;
+  --sl-color-gray-3: #5c6067;
+  --sl-color-gray-4: #8a8d92;
+  --sl-color-gray-5: #c4bfae;
+  --sl-color-gray-6: #e4e0d4;
+  --sl-color-gray-7: #efece3;
+  --sl-color-black: #f6f4ee;
+  --sl-color-accent-low: #e3eee7;
+  --sl-color-accent: #0c6a4d;
+  --sl-color-accent-high: #08503a;
+  --sl-color-bg-nav: #f6f4ee;
+  --sl-color-bg-sidebar: #f6f4ee;
+  --sl-color-bg-inline-code: #fffdf9;
+  --sl-color-hairline-light: #dcd8cb;
+  --sl-color-hairline: #dcd8cb;
+  --sl-color-hairline-shade: #dcd8cb;
+  --sl-shadow-sm: none;
+}
+
+/* Header: the same bar as the landing, with a ruled edge instead of a shadow. */
+header.header {
+  border-bottom: 1px solid var(--sl-color-hairline);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+
+:root[data-theme="light"] header.header {
+  background: color-mix(in srgb, #f6f4ee 90%, transparent);
+}
+
+.site-title {
+  font-family: var(--pc-serif);
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--sl-color-white);
+}
+
+/* Headings in the serif. */
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top,
+.hero h1 {
+  font-family: var(--pc-serif);
+  font-weight: 450;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+  color: var(--sl-color-white);
+}
+
+h1#_top {
+  font-size: clamp(2.2rem, 4vw, 2.9rem);
+  line-height: 1.05;
+}
+
+.sl-markdown-content h2 {
+  font-size: 1.85rem;
+  line-height: 1.15;
+}
+
+.sl-markdown-content h3 {
+  font-size: 1.35rem;
+}
+
+.sl-markdown-content h4 {
+  font-family: var(--sl-font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+
+/* Links: underlined in green, as on the landing. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--sl-color-accent);
+  text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-color: currentColor;
+}
+
+/* Inline code: a small ruled box. */
+.sl-markdown-content :not(pre) > code {
+  padding: 0.08em 0.32em;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 4px;
+  font-size: 0.86em;
+}
+
+/* Tables: ruled like a ledger. */
+.sl-markdown-content table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.sl-markdown-content :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--sl-color-hairline);
+  background: none;
+}
+
+.sl-markdown-content th {
+  border-bottom: 1px solid var(--sl-color-white);
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+
+.sl-markdown-content tr:nth-child(2n) {
+  background: none;
+}
+
+/* Sidebar: quiet labels in mono, the current page marked in green. */
+nav.sidebar .group-label .large,
+nav.sidebar summary .large {
+  font-family: var(--sl-font-mono);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+
+nav.sidebar a[aria-current="page"],
+nav.sidebar a[aria-current="page"]:hover,
+nav.sidebar a[aria-current="page"]:focus {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-weight: 500;
+  box-shadow: inset 2px 0 0 var(--sl-color-accent);
+  border-radius: 0 4px 4px 0;
+}
+
+:root:not([data-theme="light"]) nav.sidebar a[aria-current="page"] {
+  color: var(--sl-color-accent-high);
+}
+
+/* Asides: hairline boxes with a coloured edge. */
+.starlight-aside {
+  border: 1px solid var(--sl-color-hairline);
+  border-left-width: 3px;
+  border-radius: 0 6px 6px 0;
+}
+
+/* Pagination and cards: rules, not shadows. */
+.pagination-links a {
+  border-color: var(--sl-color-hairline);
+  box-shadow: none;
+}
+
+.pagination-links a:hover {
+  border-color: var(--sl-color-accent);
+}
+
+.pagination-links .link-title {
+  font-family: var(--pc-serif);
+  font-size: 1.25rem;
 }
 
 .hero .tagline {

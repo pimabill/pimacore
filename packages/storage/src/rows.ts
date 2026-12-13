@@ -17,6 +17,17 @@ export function toBigIntValue(value: unknown): bigint {
     return BigInt(value)
   }
   if (typeof value === 'string' && /^-?\d+$/.test(value)) return BigInt(value)
+  // Decimal objects (Prisma returns one for SUM() on PostgreSQL and MySQL):
+  // accepted only when the value is a whole number.
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { toFixed?: unknown }).toFixed === 'function'
+  ) {
+    const text = String(value)
+    const whole = /^(-?\d+)(?:\.0+)?$/.exec(text)
+    if (whole?.[1] !== undefined) return BigInt(whole[1])
+  }
   throw invalidInput(`Cannot read a bigint from ${String(value)}`)
 }
 

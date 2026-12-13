@@ -35,6 +35,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'packages/*/test/**/*.test.ts',
+      'integrations/*/test/**/*.test.ts',
       'packages/*/src/**/*.test.ts',
       'scripts/**/*.test.ts',
     ],

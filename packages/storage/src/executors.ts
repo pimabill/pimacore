@@ -1,4 +1,10 @@
-import { invalidInput, type SqlExecutor } from '@pimacore/core'
+import {
+  type DialectKind,
+  ErpError,
+  invalidInput,
+  knownErrorCodes,
+  type SqlExecutor,
+} from '@pimacore/core'
 
 /**
  * Structural adapters. None of these import a driver, so a host can pass a
@@ -12,7 +18,7 @@ export interface PgLikeClient {
   ): Promise<{ rows: unknown[]; rowCount: number | null }>
 }
 
-/** `pg.PoolClient`, `pg.Client`, or Prisma's pg driver adapter handle. */
+/** `pg.PoolClient` or `pg.Client`. For Prisma, use `prismaExecutor`. */
 export function pgExecutor(client: PgLikeClient): SqlExecutor {
   return {
     dialect: 'postgres',
@@ -122,6 +128,61 @@ export function nodeSqliteExecutor(database: NodeSqliteLikeDatabase): SqlExecuto
     async execute(sql: string, params: readonly unknown[] = []) {
       const result = prepare(sql).run(...params)
       return { affected: Number(result.changes) }
+    },
+  }
+}
+
+/**
+ * The raw-query surface of a Prisma client or interactive-transaction
+ * client (`tx` inside `prisma.$transaction(async (tx) => ...)`).
+ */
+export interface PrismaLikeClient {
+  $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>
+  $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>
+}
+
+/**
+ * Prisma (with a driver adapter). Pass the interactive-transaction client so
+ * PimaCore writes inside your Prisma transaction:
+ *
+ * ```ts
+ * await prisma.$transaction(async (tx) => {
+ *   await tx.order.create({ data: order })
+ *   await erp.withTx(prismaExecutor(tx, 'postgres')).documents.issue(ctx, input)
+ * })
+ * ```
+ *
+ * Prisma cannot report which database it talks to through this surface, so
+ * name the dialect: `'postgres'`, `'mysql'` (also MariaDB) or `'sqlite'`.
+ * On MySQL and MariaDB, create the adapter with
+ * `new PrismaMariaDb(config, { useTextProtocol: true })`: MySQL refuses the
+ * savepoints every command runs in over the prepared-statement protocol.
+ */
+export function prismaExecutor(client: PrismaLikeClient, dialect: DialectKind): SqlExecutor {
+  return {
+    dialect,
+    async query<T>(sql: string, params: readonly unknown[] = []): Promise<T[]> {
+      return client.$queryRawUnsafe<T[]>(sql, ...params)
+    },
+    async execute(sql: string, params: readonly unknown[] = []) {
+      try {
+        return { affected: await client.$executeRawUnsafe(sql, ...params) }
+      } catch (error) {
+        if (
+          dialect === 'mysql' &&
+          MYSQL_TEXT_PROTOCOL.test(sql) &&
+          /\b1295\b|prepared statement protocol/i.test(String(error))
+        ) {
+          throw new ErpError({
+            code: knownErrorCodes.INVALID_INPUT,
+            message: 'MySQL refused a savepoint because Prisma sent it as a prepared statement.',
+            fix: 'Create the adapter with the text protocol: new PrismaMariaDb(config, { useTextProtocol: true }).',
+            details: { statement: sql },
+            cause: error,
+          })
+        }
+        throw error
+      }
     },
   }
 }

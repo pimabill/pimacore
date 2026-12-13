@@ -1,0 +1,17 @@
+// A host application's own table, written in the same transaction as PimaCore.
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/postgres"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model HostOrder {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  reference String
+
+  @@map("host_order")
+}

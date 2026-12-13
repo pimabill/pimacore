@@ -1,0 +1,20 @@
+{
+  "name": "@pimacore/integration-prisma",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate --schema prisma/postgres.prisma && prisma generate --schema prisma/mysql.prisma && prisma generate --schema prisma/sqlite.prisma",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pimacore/core": "workspace:*",
+    "@pimacore/storage": "workspace:*",
+    "@pimacore/test-kit": "workspace:*",
+    "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-mariadb": "7.10.1",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pimacore": "workspace:*",
+    "prisma": "7.10.1"
+  }
+}

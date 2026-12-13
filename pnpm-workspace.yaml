@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - examples/*
+  - integrations/*
   - docs
 
 catalog:
@@ -14,4 +15,7 @@ catalog:
   vitest: ^5.1.2
 
 allowBuilds:
+  "@prisma/engines": true
+  better-sqlite3: true
   esbuild: true
+  prisma: true

@@ -133,8 +133,13 @@ export async function openPostgres(url: string): Promise<PostgresTestDatabase> {
   }
 }
 
+export interface MysqlTestDatabase extends TestDatabase {
+  /** The scratch database name, for clients that open their own connections. */
+  readonly database: string
+}
+
 /** A scratch database on the MySQL at `url`, dropped on close. */
-export async function openMysql(url: string): Promise<TestDatabase> {
+export async function openMysql(url: string): Promise<MysqlTestDatabase> {
   const parsed = new URL(url)
   const base = {
     host: parsed.hostname,
@@ -154,6 +159,7 @@ export async function openMysql(url: string): Promise<TestDatabase> {
   const pool = mysql.createPool({ ...base, database, connectionLimit: 16 })
   return {
     engine: 'mysql',
+    database,
     executor: mysqlExecutor(connection as unknown as Mysql2LikeConnection),
     async inTransaction(work) {
       const own = await pool.getConnection()

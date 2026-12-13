@@ -13,7 +13,7 @@
     "build": "pnpm -r --filter \"./packages/*\" run build",
     "docs:dev": "pnpm --filter @pimacore/docs dev",
     "docs:build": "pnpm --filter @pimacore/docs build",
-    "typecheck": "pnpm -r --filter \"./packages/*\" --filter \"./examples/*\" run typecheck",
+    "typecheck": "pnpm -r --filter \"./packages/*\" --filter \"./examples/*\" --filter \"./integrations/*\" run typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "biome check .",
@@ -24,7 +24,8 @@
     "api:report": "tsx scripts/api-report.ts",
     "api:check": "tsx scripts/api-report.ts --check",
     "changeset": "changeset",
-    "release": "pnpm build && changeset publish"
+    "release": "pnpm build && changeset publish",
+    "prisma:generate": "pnpm --filter @pimacore/integration-prisma run generate"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

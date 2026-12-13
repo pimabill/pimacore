@@ -5,13 +5,13 @@ packages:
 
 catalog:
   "@biomejs/biome": ^2.0.0
-  "@changesets/cli": ^2.27.0
-  "@types/node": ^24.0.0
+  "@changesets/cli": ^3.1.0
+  "@types/node": ^26.6.12
   kysely: ^0.29.0
-  tsup: ^8.5.0
+  tsup: ^9.0.0
   tsx: ^4.19.0
   typescript: ^5.9.0
-  vitest: ^3.2.0
+  vitest: ^5.1.2
 
 allowBuilds:
   esbuild: true

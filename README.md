@@ -1,8 +1,8 @@
 # PimaCore
 
-The business core your app shouldn't rebuild.
+Ledger, invoicing and payments for TypeScript, embedded in your app.
 
-Parties, documents, a double-entry ledger, payments, approvals, custom fields and an audit trail: embedded in **your** database, posted inside **your** transaction.
+Parties, documents, a double-entry ledger, payments, approvals, custom fields and an audit trail: embedded in **your** database, posted inside **your** transaction. PostgreSQL, MySQL or SQLite; Node.js, Deno, Bun or edge; any framework.
 
 ```ts
 import { createErp, ledger, parties, documents, Money } from 'pimacore'
@@ -36,10 +36,24 @@ await withTransaction(pool, async (client) => {
 Every business system rebuilds the same records and money logic, slightly differently and slightly wrong. PimaCore does it once, the way an accountant expects, and keeps the data in your own database.
 
 - **Atomic**: the ledger posts in your transaction. No sidecar service, no two-phase dance.
-- **Portable**: PostgreSQL, MySQL and SQLite behind one contract, on Node, Deno and Bun.
+- **Any stack**: PostgreSQL, MySQL and SQLite through `pg`, `mysql2`, `better-sqlite3`, `node:sqlite`, `bun:sqlite` or Prisma 7. Node.js, Deno, Bun and edge runtimes. The HTTP handler takes a `Request` and returns a `Response`, so it mounts in Hono, Next.js, Bun, Deno, Workers or any framework that speaks fetch.
+- **Exact**: money is a `bigint` in minor units, journals must balance, totals in the UI match what posts.
 - **Audited**: every change produces an append-only, hash-verified event with an actor. Always.
 - **Tenant-aware**: shared tables, schema-per-tenant or database-per-tenant, with the same code.
 - **Extensible**: packs add capabilities through the same module contract the core uses.
+
+## What's included
+
+**Modules**: ledger, documents (invoices and bills), payments, approvals, parties, catalog, audit, custom fields and settings. Install only the ones you need.
+
+**Reports**: trial balance, profit and loss and balance sheet from the ledger; receivables and payables aging from documents.
+
+**Interfaces**:
+
+- an HTTP API with an OpenAPI 3.1 document (`@pimacore/http`) and a typed client for it (`@pimacore/client`);
+- an invoice builder and renderer with themeable, tenant-editable templates that print or save as PDF (`@pimacore/invoice`);
+- framework-free formatting, parsing and table models (`@pimacore/ui-core`);
+- [shadcn components](https://core.pimabill.com/components/) for the invoice builder, invoice preview, money input, statements and aging.
 
 ## Status
 
@@ -51,11 +65,17 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 |---|---|
 | `pimacore` | Umbrella: one import path, installs audit and custom fields, runs migrations |
 | `@pimacore/core` | Ids, money, clock, errors, permissions, commands, module registry, tenancy |
-| `@pimacore/storage` | Executors for pg, mysql2 and SQLite; portable schema; migrations |
+| `@pimacore/storage` | Executors for pg, mysql2, SQLite and Prisma; portable schema; migrations; outbox |
 | `@pimacore/ledger` | Accounts, journals, periods, balances, trial balance, profit and loss, balance sheet |
 | `@pimacore/audit` | Append-only trail with hashing, anchors and verification |
 | `@pimacore/fields` | Custom field definitions and typed values |
-| `@pimacore/parties` · `catalog` · `documents` · `payments` · `approvals` · `settings` | Business records |
+| `@pimacore/documents` | Invoices and bills, tax codes, numbering, approval, aging |
+| `@pimacore/payments` | Receipts and payments, allocated against documents |
+| `@pimacore/parties` · `catalog` · `approvals` · `settings` | Customers and suppliers, items, approval rules, tenant settings |
+| `@pimacore/http` | Every public operation over HTTP, with an OpenAPI document |
+| `@pimacore/client` | Typed client for the HTTP API |
+| `@pimacore/invoice` | Invoice builder with exact totals, and themeable HTML templates |
+| `@pimacore/ui-core` | Money formatting and parsing, dates, query options, report rows |
 | `@pimacore/testing` | JSON vectors and the conformance runner |
 
 ## Documentation

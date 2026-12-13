@@ -320,6 +320,10 @@ kbd,
   color: var(--ink-soft);
 }
 
+.sheet-head span {
+  white-space: nowrap;
+}
+
 .sheet-head .note {
   margin-left: auto;
 }
@@ -431,12 +435,12 @@ kbd,
   align-content: start;
 }
 
-.footer nav a {
+.footer .footer-grid nav a {
   color: var(--ink-soft);
   text-decoration: none;
 }
 
-.footer nav a:hover {
+.footer .footer-grid nav a:hover {
   color: var(--ink);
 }
 

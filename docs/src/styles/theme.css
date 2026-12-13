@@ -104,13 +104,13 @@ h1#_top {
 }
 
 /* Links: underlined in green, as on the landing. */
-.sl-markdown-content a:not(:where(.not-content *)) {
+:where(.sl-markdown-content a:not(.not-content *)) {
   color: var(--sl-color-accent);
   text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
   text-underline-offset: 3px;
 }
 
-.sl-markdown-content a:not(:where(.not-content *)):hover {
+:where(.sl-markdown-content a:not(.not-content *)):hover {
   text-decoration-color: currentColor;
 }
 
@@ -149,8 +149,7 @@ h1#_top {
 }
 
 /* Sidebar: quiet labels in mono, the current page marked in green. */
-nav.sidebar .group-label .large,
-nav.sidebar summary .large {
+nav.sidebar .group-label .large {
   font-family: var(--sl-font-mono);
   font-size: 0.74rem;
   font-weight: 500;

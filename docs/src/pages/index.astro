@@ -242,6 +242,45 @@ const modules = [
   { name: 'Settings', pkg: 'settings', text: 'Typed settings per tenant.' },
 ]
 
+const extras = [
+  {
+    name: 'Reports',
+    pkg: 'ledger · documents',
+    href: 'guides/reports/',
+    text: 'Trial balance, profit and loss and balance sheet from the ledger; receivables and payables aging from documents.',
+  },
+  {
+    name: 'HTTP API',
+    pkg: '@pimacore/http',
+    href: 'guides/http-api/',
+    text: 'Every public operation over web-standard Request and Response, with an OpenAPI 3.1 document.',
+  },
+  {
+    name: 'Typed client',
+    pkg: '@pimacore/client',
+    href: 'guides/client/',
+    text: 'Call the HTTP API from browsers and other services, typed by operation name, with Money rebuilt exactly.',
+  },
+  {
+    name: 'Invoice templates',
+    pkg: '@pimacore/invoice',
+    href: 'guides/invoices/',
+    text: 'Live, exact draft totals, and themeable, tenant-editable templates that print or save as PDF.',
+  },
+  {
+    name: 'UI building blocks',
+    pkg: '@pimacore/ui-core',
+    href: 'guides/ui-core/',
+    text: 'Money formatting and parsing, calendar dates, TanStack Query options and report rows, for any framework.',
+  },
+  {
+    name: 'Components',
+    pkg: 'shadcn registry',
+    href: 'components/',
+    text: 'Invoice builder, invoice preview, money input, statements and aging, copied into your project.',
+  },
+]
+
 const errorCode = `{
   "code": "PERIOD_CLOSED",
   "message": "Period 2026-03-01 to 2026-03-31 is closed; cannot post on 2026-03-14.",
@@ -338,8 +377,8 @@ const jsonLd = [
         </div>
         <div class="sheet posted">
           <div class="sheet-head">
-            <span class="file">Journal JRN-0001</span>
-            <span class="note">INV-0001 · committed with order #8812</span>
+            <span class="file">Journal JRN-0001 · INV-0001</span>
+            <span class="note">with order #8812</span>
           </div>
           <table class="ledger">
             <thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
@@ -495,7 +534,7 @@ const jsonLd = [
       <div class="section-head">
         <div>
           <p class="code-label"><b>5000</b> Modules</p>
-          <h2>Nine modules. Install the ones you need.</h2>
+          <h2>Nine modules, and what you build on them.</h2>
         </div>
         <p>
           <code>pimacore</code> brings them all under one import. Or depend on single <code>@pimacore/*</code>
@@ -507,6 +546,16 @@ const jsonLd = [
           <a class="module" href={url(`reference/api/${m.pkg}/readme/`)}>
             <span class="module-name">{m.name}</span>
             <span class="module-pkg">@pimacore/{m.pkg}</span>
+            <span class="module-text">{m.text}</span>
+          </a>
+        ))}
+      </div>
+      <p class="also-title">Around the modules</p>
+      <div class="modules">
+        {extras.map((m) => (
+          <a class="module" href={url(m.href)}>
+            <span class="module-name">{m.name}</span>
+            <span class="module-pkg">{m.pkg}</span>
             <span class="module-text">{m.text}</span>
           </a>
         ))}

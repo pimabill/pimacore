@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "description": "Storage port, dialect capabilities, Kysely driver, portable schema DSL, migrations",
   "license": "Apache-2.0",
+  "homepage": "https://core.pimabill.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pimabill/pimacore.git",
+    "directory": "packages/storage"
+  },
+  "bugs": {
+    "url": "https://github.com/pimabill/pimacore/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",

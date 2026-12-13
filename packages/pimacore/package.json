@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "description": "The business core your app shouldn't rebuild: parties, documents, ledger, payments, approvals and audit, embedded in your database and inside your transaction.",
   "license": "Apache-2.0",
+  "homepage": "https://core.pimabill.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pimabill/pimacore.git",
+    "directory": "packages/pimacore"
+  },
+  "bugs": {
+    "url": "https://github.com/pimabill/pimacore/issues"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",

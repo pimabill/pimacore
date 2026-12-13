@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/ui-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Framework-free building blocks for PimaCore interfaces: exact money formatting and parsing, query options, and report row models",
   "keywords": [
     "typescript",

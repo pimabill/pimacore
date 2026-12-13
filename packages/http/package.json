@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/http",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "HTTP handler and OpenAPI document for every PimaCore operation, on web-standard Request and Response",
   "keywords": [
     "typescript",

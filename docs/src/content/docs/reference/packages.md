@@ -17,7 +17,7 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/catalog` | `catalog()`: items and prices |
 | `@pimacore/documents` | `documents()`: invoices and bills, tax codes, posting rules, numbering, approval, void |
 | `@pimacore/payments` | `payments()`: receipts and payments, allocation against documents |
-| `@pimacore/approvals` | `approvals()`: rules, requests, decisions |
+| `@pimacore/approvals` | `approvals()`: rules, thresholds, requests, maker-checker decisions |
 | `@pimacore/settings` | `settings()`: typed tenant settings |
 | `@pimacore/testing` | JSON vector runner and the conformance suite, for adapters and packs |
 
@@ -27,7 +27,6 @@ Modules declare what they need, and `createErp` installs them in dependency orde
 
 | Module | Needs |
 |---|---|
-| `documents` | `ledger`, `parties`, `approvals`, `catalog` |
-| `payments` | `documents`, `ledger` |
-| `catalog` | `parties` |
+| `documents` | `ledger`, `parties`, `approvals`; `catalog` when lines name items |
+| `payments` | `documents`, `ledger`, `parties`; `settings` for configured accounts |
 | every module | `audit`, which the umbrella always installs |

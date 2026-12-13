@@ -62,12 +62,23 @@
       {
         "id": "approval_request.create",
         "checksums": {
-          "postgres.full": "b56114017306c0deb1978c4205583b199214f3f050e89178228359eaa31eff09",
-          "postgres.guardless": "5ca059d1dc269e343b6839051b1a5411068038d05fa4e9caf255d17d771f7667",
-          "mysql.full": "e697320fc5717fb9825fe007f90d7c54bae7264fc1604032605a9918223aefbc",
-          "mysql.guardless": "92262e4e3c2eea9c7421da295afeb71d07ee8402c12844423e60652c529f39a4",
-          "sqlite.full": "4241cf81e4c0c29179f52857cfcd3d2b005168b84aba44cb8276e00213ed6554",
-          "sqlite.guardless": "964bf25f8affab59c994c9400a50f7e086d5503333b98040ef0ce908c66945de"
+          "postgres.full": "cccce82dbc89f6f07522e96ab2de194612f77e995869f003146d13a6c80da5c3",
+          "postgres.guardless": "ca4322f7a58a0716784b58dedf749026e539e2fa9e4a0c54c424dbbb08ace32e",
+          "mysql.full": "74da5df06828992a4daedd960f3eeb0c961351685f2ef0ceec6fd93accdd38d2",
+          "mysql.guardless": "b90de32c77b2c86f1a5ea8ea65bd9821abb8ac4ca2866d187eca1e609e18333e",
+          "sqlite.full": "10fc5524ab8abf0856262ec9c779ca31cc2fa241d3f9be66f3420ad7f296ce8c",
+          "sqlite.guardless": "0bea918bcd360ef4843e116f0799b61e6264908ba3a5861626da34282bba2164"
+        }
+      },
+      {
+        "id": "approval_request.index.ix_approval_request_status",
+        "checksums": {
+          "postgres.full": "64d5fd9eacfe1d7e3db8531a28c57aa201b0d2aa488a774e8c4cb3570a359879",
+          "postgres.guardless": "64d5fd9eacfe1d7e3db8531a28c57aa201b0d2aa488a774e8c4cb3570a359879",
+          "mysql.full": "f7f93dae2610e9fc5e78c336f04f7bc0ecfa67085ab60f014bf2395330a7bdb3",
+          "mysql.guardless": "f7f93dae2610e9fc5e78c336f04f7bc0ecfa67085ab60f014bf2395330a7bdb3",
+          "sqlite.full": "64d5fd9eacfe1d7e3db8531a28c57aa201b0d2aa488a774e8c4cb3570a359879",
+          "sqlite.guardless": "64d5fd9eacfe1d7e3db8531a28c57aa201b0d2aa488a774e8c4cb3570a359879"
         }
       },
       {
@@ -161,17 +172,6 @@
         }
       },
       {
-        "id": "audit_counter.create",
-        "checksums": {
-          "postgres.full": "c2668c9a13c28629b6b825ee03896b3da24ff5e23cb48d946ddc26588b36e6b7",
-          "postgres.guardless": "c2668c9a13c28629b6b825ee03896b3da24ff5e23cb48d946ddc26588b36e6b7",
-          "mysql.full": "3337305f085af3536fe1e660799380746080687d58c399f8cdc09b7e90e2f499",
-          "mysql.guardless": "3337305f085af3536fe1e660799380746080687d58c399f8cdc09b7e90e2f499",
-          "sqlite.full": "5a4c6b122542e4de8dcd3c2554baeb83c601c128647c9003d59cedfa8d08a711",
-          "sqlite.guardless": "5a4c6b122542e4de8dcd3c2554baeb83c601c128647c9003d59cedfa8d08a711"
-        }
-      },
-      {
         "id": "audit_partition.create",
         "checksums": {
           "postgres.full": "4c0d0fded049f5e321ac2ae2257b9cc8aa5bf12104c663195311c2fda719344d",
@@ -211,12 +211,12 @@
       {
         "id": "document.create",
         "checksums": {
-          "postgres.full": "50bbb7b8c7c8f7c59230d0be35f14bfcc532905d593a09f8b13416dfd631ea42",
-          "postgres.guardless": "a0809d731b97f07288aff6b4aa55e06b193365af05909b0be979b642875a5e30",
-          "mysql.full": "9cd3c7f236eb0dd8c5c02913718c21bbbb033b9f196deefdc6ac2db13b13186f",
-          "mysql.guardless": "e6f281e18718183fd023347aac4d354c04574373be3c6aac7313f80dc40541a2",
-          "sqlite.full": "18c8380b8c1b72b20446e40a9f5662c684f4f89304c60c40f558fb57b845be24",
-          "sqlite.guardless": "42e35e61bde309b2976be8c9af931be16754f9cb29066c221791d183c1a96717"
+          "postgres.full": "e612bd47283e6a03fb7c2bf9fd34c8f463dda48a3ab95aeed761b0640c36becf",
+          "postgres.guardless": "661ab66ee71df03f2d84d46af57d349ff267338cc7793a6fac6ea0c22c4143be",
+          "mysql.full": "6ff63946dc8597cf4c99ac6b02ceb45359a36520c4eaa5f79ec6bfe39434cca4",
+          "mysql.guardless": "b6e914818baac85b7e872f3dd677c86eade3d051c17243c233718fa077e4f23a",
+          "sqlite.full": "b9ad547f88fecf728ea82cabba1b695a1c359076360d2c8ff94ea7b5b13f02aa",
+          "sqlite.guardless": "284d8a035418ce1e59f7ee9faa0d6a9e8b7da5f8fce9aca6ab9e62a3b9dc5ee5"
         }
       },
       {
@@ -294,17 +294,6 @@
           "mysql.guardless": "750697216d739995b72cf1b33768bbb9ae901f3ec659783c3156335ba43bca10",
           "sqlite.full": "fcd476f74b1e9ed7576ed1b7091285696427ee2238a27890787fd3a2691ed7bc",
           "sqlite.guardless": "fcd476f74b1e9ed7576ed1b7091285696427ee2238a27890787fd3a2691ed7bc"
-        }
-      },
-      {
-        "id": "document_counter.create",
-        "checksums": {
-          "postgres.full": "10caba64d67d72d22b7ff3bfeeaa2481333214db7d5af09041cd64a00fc68fef",
-          "postgres.guardless": "10caba64d67d72d22b7ff3bfeeaa2481333214db7d5af09041cd64a00fc68fef",
-          "mysql.full": "36ec4336fe6f21f237a07122e51db69af696a660e368a7c4b228fdd301e09c44",
-          "mysql.guardless": "36ec4336fe6f21f237a07122e51db69af696a660e368a7c4b228fdd301e09c44",
-          "sqlite.full": "69acf72ab63bef16d40e849a3c6b73ebe5dc5d73d15ffdd61cb6774de7b9bce0",
-          "sqlite.guardless": "69acf72ab63bef16d40e849a3c6b73ebe5dc5d73d15ffdd61cb6774de7b9bce0"
         }
       },
       {
@@ -651,17 +640,6 @@
           "sqlite.full": "9f2bb9e8a02f8c36f87396a01986a475d1620dabc2192ec23fac690124f71ba6",
           "sqlite.guardless": "70e309439814d3d9ae456ff13a27fc2111a2b5b02652f746b084469533dc248c"
         }
-      },
-      {
-        "id": "ledger_counter.create",
-        "checksums": {
-          "postgres.full": "46864ca088cde23ac6949a77993410ab570b32275f35aede9171a5ee77bd0606",
-          "postgres.guardless": "46864ca088cde23ac6949a77993410ab570b32275f35aede9171a5ee77bd0606",
-          "mysql.full": "a34e4b7b10118afcd5be7d016305bdbec538746d5a14eed620019e25120a32c8",
-          "mysql.guardless": "a34e4b7b10118afcd5be7d016305bdbec538746d5a14eed620019e25120a32c8",
-          "sqlite.full": "1f1cd62cdca39f2e1d41a96b439d77efaca7b37abc507213d2f2c841b907dadd",
-          "sqlite.guardless": "1f1cd62cdca39f2e1d41a96b439d77efaca7b37abc507213d2f2c841b907dadd"
-        }
       }
     ],
     "parties": [
@@ -810,17 +788,6 @@
           "mysql.guardless": "fda60d3e21dcee174a6b8c055ddd0e9d85b727b3f8a2c0a2353b010ae6bd6b2f",
           "sqlite.full": "115cc77dc26879b7e914045b0d71e24ba9479d2c50b8a254137ce013c2a81110",
           "sqlite.guardless": "115cc77dc26879b7e914045b0d71e24ba9479d2c50b8a254137ce013c2a81110"
-        }
-      },
-      {
-        "id": "settings_sequence.create",
-        "checksums": {
-          "postgres.full": "5343dd1e69b98f63fc0096f699f5605f3e8b0c197b4534f9abbca699ef2624f3",
-          "postgres.guardless": "f8d5ca02395d408f880121f97ed9f29d97bdea9f4c19c2e9c564e0543ad60bba",
-          "mysql.full": "1ec630523cf502196e66a50e8f2ceaae1f1464694cda792f33544d8296ca5fbb",
-          "mysql.guardless": "dead00ba1bb3f392ef8c37bda8b8c1f273cd0cb8d1d3912290cb660a34d770d8",
-          "sqlite.full": "1dac92e5ed969657ca53041a5537e5c7db05a2d286d165984ee95e542f98f6c1",
-          "sqlite.guardless": "89924d190ab5867805d37a84abb31ee1664f908b36b0f23e726a81c580f93e58"
         }
       }
     ]

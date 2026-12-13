@@ -20,7 +20,7 @@ describe('parties service', () => {
     expect(party.legalName).toBe('Acme Limited')
 
     const fetched = await parties.get(ctx, party.id)
-    expect(fetched).toEqual(party)
+    expect(fetched).toEqual({ ...party, addresses: [], contacts: [] })
     expect(await erp.audit.verify(ctx)).toMatchObject({ valid: true })
   })
 

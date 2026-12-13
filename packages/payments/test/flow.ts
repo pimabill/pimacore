@@ -101,6 +101,19 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
     }
   }
 
+  const assertVerified = async (label: string): Promise<void> => {
+    const result = await erp.verify(system)
+    const checked = Object.keys(result.modules).sort().join(',')
+    if (checked !== 'audit,documents,ledger,payments') {
+      throw new Error(`${label}: erp.verify checked ${checked}`)
+    }
+    if (!result.valid) {
+      throw new Error(
+        `${label}: erp.verify failed: ${JSON.stringify(result, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v))}`,
+      )
+    }
+  }
+
   // 1. Draft → submit → approve → post.
   const draft = await erp.documents.createDraft(maker, 'invoice', {
     partyId: party.id,
@@ -120,9 +133,7 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
   if (submitted.status !== 'pending_approval') {
     throw new Error(`expected pending_approval, got ${submitted.status}`)
   }
-  const request = await erp.approvals.findForEntity(maker, 'document', draft.id)
-  if (request === null) throw new Error('approval request missing after submit')
-  const decided = await erp.approvals.decide(checker, request.id, 'approve', 'gate approval')
+  const decided = await erp.documents.approve(checker, draft.id, 'gate approval')
   if (decided.status !== 'approved') throw new Error(`expected approved, got ${decided.status}`)
   const posted = await erp.documents.post(maker, draft.id)
   if (posted.status !== 'posted' || posted.journalId === null) {
@@ -164,6 +175,7 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
   expectBalance(revenue.id, '-100000', 'revenue at midpoint')
   expectBalance(tax.id, '-18000', 'tax at midpoint')
   await assertReconciled('midpoint')
+  await assertVerified('midpoint')
 
   // 3. Reverse the whole chain: unallocate, void (reverses invoice journal),
   //    then reverse the receipt journal at the ledger.
@@ -192,6 +204,7 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
   if (!verification.valid) {
     throw new Error(`audit chain invalid after the flow: ${JSON.stringify(verification)}`)
   }
+  await assertVerified('end')
 
   return {
     documentId: draft.id,

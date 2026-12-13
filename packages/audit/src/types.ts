@@ -163,8 +163,3 @@ export interface VerifyResult {
   readonly brokenAt?: number
   readonly reason?: string
 }
-
-export interface AuditQuery {
-  verify(tenantId: string, range?: { from: number; to: number }): Promise<VerifyResult>
-  timeline(tenantId: string, entityType: string, entityId: string): Promise<AuditEvent[]>
-}

@@ -1,5 +1,4 @@
 import type { DialectKind, MigrationStep } from '@pimacore/core'
-import { defaultCurrencies } from '@pimacore/core'
 import {
   col,
   compileOnlyKysely,
@@ -9,6 +8,7 @@ import {
   type TableDef,
   table,
 } from '@pimacore/storage'
+import { CURRENCY_SEED } from './currency-seed'
 
 export interface LedgerCurrencyRowShape {
   readonly code: string
@@ -132,13 +132,6 @@ export const ledgerIdempotencyTable: TableDef = table('ledger_idempotency', (t) 
   t.foreignKey(['tenant_id', 'result_journal_id'], 'ledger_journal', ['tenant_id', 'id'])
 })
 
-export const ledgerCounterTable: TableDef = table('ledger_counter', (t) => {
-  t.column(col.text('tenant_id').notNull())
-  t.column(col.text('series').notNull())
-  t.column(col.bigint('next_value').notNull().default(0))
-  t.primaryKey('tenant_id', 'series')
-})
-
 /** Creation order: reference data first (its seed step follows), then tenant tables. */
 export const ledgerTables: readonly TableDef[] = [
   ledgerCurrencyTable,
@@ -148,27 +141,7 @@ export const ledgerTables: readonly TableDef[] = [
   ledgerLineTable,
   ledgerSnapshotTable,
   ledgerIdempotencyTable,
-  ledgerCounterTable,
 ]
-
-const CURRENCY_NAMES: Readonly<Record<string, string>> = {
-  USD: 'US Dollar',
-  EUR: 'Euro',
-  GBP: 'Pound Sterling',
-  UGX: 'Uganda Shilling',
-  KES: 'Kenyan Shilling',
-  TZS: 'Tanzanian Shilling',
-  RWF: 'Rwandan Franc',
-  JPY: 'Japanese Yen',
-  KWD: 'Kuwaiti Dinar',
-  ZAR: 'South African Rand',
-  NGN: 'Nigerian Naira',
-  GHS: 'Ghanaian Cedi',
-  CHF: 'Swiss Franc',
-  CNY: 'Chinese Yuan',
-  INR: 'Indian Rupee',
-  AED: 'UAE Dirham',
-}
 
 function literal(value: unknown): string {
   if (typeof value === 'string') {
@@ -205,10 +178,10 @@ function inlineParameters(sqlText: string, params: readonly unknown[], engine: E
  * is rewritten to `INSERT IGNORE` — the exact transform is asserted in tests.
  */
 export function currencySeedSql(engine: Engine): string {
-  const rows: LedgerCurrencyRowShape[] = defaultCurrencies.codes().map((code) => ({
+  const rows: LedgerCurrencyRowShape[] = CURRENCY_SEED.map(([code, exponent, name]) => ({
     code,
-    exponent: BigInt(defaultCurrencies.get(code).exponent),
-    name: CURRENCY_NAMES[code] ?? code,
+    exponent: BigInt(exponent),
+    name,
   }))
   const compiled = compileOnlyKysely<LedgerCurrencyDatabase>(engine)
     .insertInto('ledger_currency')

@@ -39,6 +39,16 @@ export interface SequenceDatabase {
 
 const SEQUENCE_NAME = /^[A-Za-z0-9_.:-]{1,191}$/
 
+function assertSequenceName(name: string): void {
+  if (!SEQUENCE_NAME.test(name)) {
+    throw invalidInput(
+      `Sequence name ${JSON.stringify(name)} is invalid.`,
+      { name },
+      'Use 1–191 characters from letters, digits, and _ . : -',
+    )
+  }
+}
+
 /**
  * The sequence allocator as a `createErp` factory. `next` is one atomic
  * upsert-and-increment, which leaves the sequence row exclusively locked for
@@ -55,13 +65,7 @@ export function createSequencePort(): SequencePortFactory {
     const engine = engineForKind(dialect)
     return {
       async next(ctx, name) {
-        if (!SEQUENCE_NAME.test(name)) {
-          throw invalidInput(
-            `Sequence name ${JSON.stringify(name)} is invalid.`,
-            { name },
-            'Use 1–191 characters from letters, digits, and _ . : -',
-          )
-        }
+        assertSequenceName(name)
         const scoped = await resolveDb(ctx)
         const db = kyselyFor<SequenceDatabase>(scoped, engine)
         const insert = db
@@ -92,6 +96,17 @@ export function createSequencePort(): SequencePortFactory {
           })
         }
         return toBigIntValue(row.last_value)
+      },
+
+      async current(ctx, name) {
+        assertSequenceName(name)
+        const scoped = await resolveDb(ctx)
+        const db = kyselyFor<SequenceDatabase>(scoped, engine)
+        const row = await scopedTable(db, scoped.tenantId, 'pimacore_sequence')
+          .select()
+          .where('name', '=', name)
+          .executeTakeFirst()
+        return row === undefined ? 0n : toBigIntValue(row.last_value)
       },
     }
   }

@@ -376,4 +376,50 @@ describe('payments service', () => {
       }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
+
+  it('lists payments and allocations, and verify reports drift', async () => {
+    const booted = await bootPayments()
+    const { erp, payments, executor } = booted
+    const ctx = paymentsCtx()
+    const s = await setup(booted)
+    const invoice = await erp.documents.issueInvoice(ctx, {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'inv-verify',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(5000n, 'UGX') }],
+    })
+    const payment = await payments.record(ctx, {
+      partyId: s.partyId,
+      direction: 'in',
+      amount: Money.of(8000n, 'UGX'),
+      occurredOn: '2026-06-16',
+      idempotencyKey: 'pay-verify',
+    })
+    await payments.allocate(ctx, payment.id, [
+      { documentId: invoice.id, amount: Money.of(5000n, 'UGX') },
+    ])
+    const allocations = await payments.allocations(ctx, payment.id)
+    expect(allocations).toHaveLength(1)
+    expect(allocations[0]).toMatchObject({ documentId: invoice.id })
+    expect(allocations[0]?.amount.amount).toBe(5000n)
+    expect((await payments.list(ctx, { status: 'partially_allocated' })).map((p) => p.id)).toEqual([
+      payment.id,
+    ])
+    expect(await payments.list(ctx, { partyId: s.otherPartyId })).toEqual([])
+    expect(await payments.verify(ctx)).toMatchObject({
+      valid: true,
+      paymentsChecked: 1,
+      documentsChecked: 1,
+    })
+
+    await executor.execute('update document set paid_minor = 1000 where id = ?', [invoice.id])
+    await executor.execute('update payment set allocated_minor = 7000 where id = ?', [payment.id])
+    const result = await payments.verify(ctx)
+    expect(result.valid).toBe(false)
+    expect(result.issues.map((issue) => issue.kind).sort()).toEqual([
+      'allocation_mismatch',
+      'document_paid_mismatch',
+    ])
+  })
 })

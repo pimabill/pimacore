@@ -58,7 +58,8 @@ export interface AuditAppendInput {
 }
 
 export interface AuditSink {
-  append(ctx: Ctx, input: AuditAppendInput): Promise<void>
+  /** Write one entry. The kernel ignores the result; implementations may return the stored event. */
+  append(ctx: Ctx, input: AuditAppendInput): Promise<unknown>
 }
 
 /**
@@ -95,4 +96,6 @@ export interface OutboxPort {
  */
 export interface SequencePort {
   next(ctx: Ctx, name: string): Promise<bigint>
+  /** The last value issued for the tenant, or 0 when none has been. Takes no lock. */
+  current(ctx: Ctx, name: string): Promise<bigint>
 }

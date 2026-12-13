@@ -1,7 +1,8 @@
 import type { Ctx, Erp, ErpConfigInput, SqlExecutor } from '@pimacore/core'
 import { createKysely, type Kysely } from '@pimacore/storage'
 import { bootErp, openSqlite } from '@pimacore/test-kit'
-import { type AuditDatabase, audit } from '../src/index'
+import { audit } from '../src/index'
+import type { AuditDatabase } from '../src/store'
 
 export interface BootedAudit {
   readonly executor: SqlExecutor
@@ -17,7 +18,7 @@ export async function boot(config?: ErpConfigInput): Promise<BootedAudit> {
 
 export function auditCtx(
   tenantId: string,
-  permissions: readonly string[] = ['audit.read', 'audit.verify', 'audit.export'],
+  permissions: readonly string[] = ['audit.read', 'audit.write', 'audit.verify', 'audit.export'],
 ): Ctx {
   return {
     tenantId,

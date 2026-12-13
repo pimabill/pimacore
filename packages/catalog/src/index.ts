@@ -3,5 +3,13 @@
  *
  * @module @pimacore/catalog
  */
-export * from './schema'
-export * from './service'
+export * from './operations'
+export { catalogTables } from './schema'
+export {
+  type CatalogInternal,
+  type CatalogService,
+  catalog,
+  catalogApi,
+  createCatalogService,
+} from './service'
+export type * from './types'

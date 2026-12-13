@@ -101,6 +101,31 @@ export type ObjectOf<S extends Shape> = Simplify<
   }
 >
 
+const DECIMAL = /^-?\d+(\.\d+)?$/
+const MINOR_UNITS = /^-?\d+$/
+
+function toMoney(value: unknown, path: string): Money {
+  if (value instanceof Money) return value
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    fail(path, 'must be a Money value or { amount, currency }', value)
+  }
+  const record = value as Record<string, unknown>
+  for (const key of Object.keys(record)) {
+    if (key !== 'amount' && key !== 'currency') fail(pathOf(path, key), 'is not a known field')
+  }
+  const { amount, currency } = record
+  if (typeof amount !== 'string' || !MINOR_UNITS.test(amount)) {
+    fail(pathOf(path, 'amount'), 'must be signed minor units as a string', amount)
+  }
+  if (typeof currency !== 'string') fail(pathOf(path, 'currency'), 'must be a currency code')
+  try {
+    return Money.of(BigInt(amount), normaliseCurrencyCode(currency))
+  } catch (error) {
+    if (error instanceof ErpError) throw error
+    fail(path, 'must be a valid amount and currency', value)
+  }
+}
+
 const pathOf = (base: string, key: string | number): string =>
   typeof key === 'number' ? `${base}[${key}]` : base === '' ? key : `${base}.${key}`
 
@@ -195,11 +220,42 @@ export const s = {
     )
   },
 
-  /** A `Money` value. On the wire it is `{ amount: "<minor units>", currency }`. */
-  money(options: { readonly positive?: boolean; readonly nonZero?: boolean } = {}): Schema<Money> {
+  /**
+   * An exact decimal string such as `"2"`, `"0.5"` or `"-1.25"`, for
+   * quantities and rates. Never a JavaScript number, so nothing is rounded
+   * on the way in.
+   */
+  decimal(
+    options: { readonly positive?: boolean; readonly nonNegative?: boolean } = {},
+  ): Schema<string> {
     return make(
       (value, path) => {
-        if (!(value instanceof Money)) fail(path, 'must be a Money value', value)
+        if (typeof value !== 'string') fail(path, 'must be a decimal string', value)
+        const out = value.trim()
+        if (!DECIMAL.test(out)) fail(path, 'must be an exact decimal string', value)
+        const negative = out.startsWith('-')
+        const zero = !/[1-9]/.test(out)
+        if (options.positive === true && (negative || zero)) {
+          fail(path, 'must be greater than zero', value)
+        }
+        if (options.nonNegative === true && negative && !zero) {
+          fail(path, 'must not be negative', value)
+        }
+        return out
+      },
+      () => ({ type: 'string', pattern: DECIMAL.source }),
+    )
+  },
+
+  /**
+   * A `Money` value. Accepts a `Money` instance, or the wire form
+   * `{ amount: "<signed minor units>", currency }` that the JSON Schema
+   * describes, so the same schema serves typed callers and HTTP or agent input.
+   */
+  money(options: { readonly positive?: boolean; readonly nonZero?: boolean } = {}): Schema<Money> {
+    return make(
+      (input, path) => {
+        const value = toMoney(input, path)
         if (options.positive === true && !value.isPositive()) {
           fail(path, 'must be a positive amount', value.toString())
         }
@@ -304,6 +360,21 @@ export const s = {
         return out
       },
       () => ({ type: 'object', additionalProperties: value.toJSONSchema() }),
+    )
+  },
+
+  /**
+   * A schema for a shape the builder does not cover. `parse` validates and
+   * returns the value, or throws through `invalid(message)`, which names the
+   * failing path. `jsonSchema` is what `describe()` publishes for it.
+   */
+  custom<T>(
+    jsonSchema: JsonSchema,
+    parse: (value: unknown, invalid: (message: string) => never) => T,
+  ): Schema<T> {
+    return make(
+      (value, path) => parse(value, (message) => fail(path, message, value)),
+      () => jsonSchema,
     )
   },
 

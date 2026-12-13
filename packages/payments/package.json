@@ -54,13 +54,13 @@
     "@pimacore/storage": "workspace:*",
     "@pimacore/audit": "workspace:*",
     "@pimacore/documents": "workspace:*",
-    "@pimacore/ledger": "workspace:*"
+    "@pimacore/ledger": "workspace:*",
+    "@pimacore/parties": "workspace:*",
+    "@pimacore/settings": "workspace:*"
   },
   "devDependencies": {
     "@pimacore/approvals": "workspace:*",
     "@pimacore/catalog": "workspace:*",
-    "@pimacore/parties": "workspace:*",
-    "@pimacore/settings": "workspace:*",
     "@types/pg": "^8.23.1",
     "mysql2": "^3.26.6",
     "pg": "^8.23.1",

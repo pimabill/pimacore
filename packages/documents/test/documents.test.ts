@@ -201,13 +201,23 @@ describe('documents service', () => {
 
     const submitted = await documents.submitForApproval(ctx, draft.id)
     expect(submitted.status).toBe('pending_approval')
-    await expect(documents.post(ctx, draft.id)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(documents.post(ctx, draft.id)).rejects.toMatchObject({
+      code: 'APPROVAL_REQUIRED',
+    })
 
     const request = await erp.approvals.findForEntity(ctx, 'document', draft.id)
-    expect(request?.status).toBe('pending')
-    await erp.approvals.decide(documentsCtx('u_checker'), request?.id ?? '', 'approve')
-    const synced = await documents.get(ctx, draft.id)
-    expect(synced.status).toBe('approved')
+    expect(request).toMatchObject({ status: 'pending', decideVia: 'documents.document.approve' })
+    // The generic decide refuses: the document must be locked and moved with the decision.
+    await expect(
+      erp.approvals.decide(documentsCtx('u_checker'), request?.id ?? '', 'approve'),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      fix: expect.stringContaining('documents.document.approve'),
+    })
+    await expect(documents.approve(ctx, draft.id)).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    const approved = await documents.approve(documentsCtx('u_checker'), draft.id, 'checked')
+    expect(approved.status).toBe('approved')
+    expect((await documents.get(ctx, draft.id)).status).toBe('approved')
 
     const posted = await documents.post(ctx, draft.id)
     expect(posted.status).toBe('posted')
@@ -229,7 +239,8 @@ describe('documents service', () => {
     })
     await documents.submitForApproval(ctx, draft.id)
     const request = await erp.approvals.findForEntity(ctx, 'document', draft.id)
-    await erp.approvals.decide(documentsCtx('u_checker'), request?.id ?? '', 'reject')
+    const rejected = await documents.reject(documentsCtx('u_checker'), draft.id, 'wrong price')
+    expect(rejected.status).toBe('draft')
     const resubmitted = await documents.submitForApproval(ctx, draft.id)
     expect(resubmitted.status).toBe('pending_approval')
     const latest = await erp.approvals.findForEntity(ctx, 'document', draft.id)
@@ -249,9 +260,9 @@ describe('documents service', () => {
       idempotencyKey: 'inv-void',
       lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(7000n, 'UGX') }],
     })
-    await documents.applyAllocation(ctx, doc.id, Money.of(1000n, 'UGX'))
+    await booted.settle.applyAllocation(ctx, doc.id, Money.of(1000n, 'UGX'))
     await expect(documents.void(ctx, doc.id, 'mistake')).rejects.toMatchObject({ code: 'CONFLICT' })
-    await documents.applyAllocation(ctx, doc.id, Money.of(-1000n, 'UGX'))
+    await booted.settle.applyAllocation(ctx, doc.id, Money.of(-1000n, 'UGX'))
 
     const voided = await documents.void(ctx, doc.id, 'issued in error')
     expect(voided.status).toBe('void')
@@ -291,8 +302,12 @@ describe('documents service', () => {
     expect((await erp.ledger.balanceAsOf(ctx, s.payableId, '2026-12-31', 'UGX')).amount).toBe(
       '-59000',
     )
-    expect(await documents.allocationAccount(ctx, bill.id)).toBe(s.payableId)
-    expect(await documents.allocationAccount(ctx, bill.id)).toBe(s.payableId)
+    const applied = await booted.settle.applyAllocation(ctx, bill.id, Money.of(100n, 'UGX'))
+    expect(applied.settlementAccountId).toBe(s.payableId)
+    expect(applied.document.status).toBe('partially_paid')
+    await expect(
+      booted.settle.applyAllocation(ctx, bill.id, Money.of(100n, 'UGX'), 'someone-else'),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
 
   it('validates party, tax code, items, quantities and currencies', async () => {
@@ -389,10 +404,9 @@ describe('documents service', () => {
     })
   })
 
-  it('applyAllocation drives posted → partially_paid → paid → posted', async () => {
+  it('allocations drive posted → partially_paid → paid → posted, never past the total', async () => {
     const booted = await bootDocuments()
-    expect(booted).not.toBeNull()
-    const { documents } = booted
+    const { documents, settle } = booted
     const ctx = documentsCtx()
     const s = await setup(booted)
     const doc = await documents.issueInvoice(ctx, {
@@ -403,23 +417,216 @@ describe('documents service', () => {
       lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(10000n, 'UGX') }],
     })
     expect(doc.status).toBe('posted')
-    expect((await documents.applyAllocation(ctx, doc.id, Money.of(4000n, 'UGX'))).status).toBe(
-      'partially_paid',
-    )
-    expect((await documents.applyAllocation(ctx, doc.id, Money.of(6000n, 'UGX'))).status).toBe(
-      'paid',
-    )
-    expect((await documents.applyAllocation(ctx, doc.id, Money.of(-6000n, 'UGX'))).status).toBe(
-      'partially_paid',
-    )
-    expect((await documents.applyAllocation(ctx, doc.id, Money.of(-4000n, 'UGX'))).status).toBe(
-      'posted',
-    )
+    const apply = async (minor: bigint, currency = 'UGX') =>
+      (await settle.applyAllocation(ctx, doc.id, Money.of(minor, currency))).document
+    expect((await apply(4000n)).status).toBe('partially_paid')
+    await expect(apply(6001n)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    const paid = await apply(6000n)
+    expect(paid).toMatchObject({ status: 'paid' })
+    expect(paid.outstanding.amount).toBe(0n)
+    expect((await apply(-6000n)).status).toBe('partially_paid')
+    expect((await apply(-4000n)).status).toBe('posted')
+    await expect(apply(-1n)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(apply(1n, 'USD')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    expect(await settle.paidAmounts(ctx, [doc.id])).toEqual({ [doc.id]: 0n })
+  })
+
+  it('keeps allocation internal: not on the service, refused when called directly', async () => {
+    const booted = await bootDocuments()
+    const ctx = documentsCtx()
+    expect('applyAllocation' in booted.documents).toBe(false)
+    const described = booted.erp
+      .describe()
+      .operations.find((op) => op.name === 'documents.allocation.apply')
+    expect(described).toMatchObject({ internal: true })
     await expect(
-      documents.applyAllocation(ctx, doc.id, Money.of(-1n, 'UGX')),
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
-    await expect(documents.applyAllocation(ctx, doc.id, Money.of(1n, 'USD'))).rejects.toMatchObject(
-      { code: 'INVALID_INPUT' },
-    )
+      booted.erp.execute('documents.allocation.apply', ctx, {
+        documentId: 'x',
+        delta: { amount: '1', currency: 'UGX' },
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    await expect(booted.erp.execute('documents.nope', ctx, {})).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    })
+    expect(await booted.erp.execute('documents.tax_code.list', ctx, {})).toEqual([])
+  })
+
+  it('posting enforces the approval rule; issue submits instead of posting', async () => {
+    const booted = await bootDocuments()
+    const { erp, documents } = booted
+    const maker = documentsCtx('u_maker')
+    const s = await setup(booted)
+    await erp.approvals.createRule(maker, {
+      entityType: 'document',
+      threshold: Money.of(50000n, 'UGX'),
+      approverCount: 1,
+      roles: [],
+    })
+    const line = (minor: bigint) => [
+      { description: 'Work', quantity: '1', unitPrice: Money.of(minor, 'UGX') },
+    ]
+    const base = { partyId: s.partyId, currency: 'UGX', occurredOn: '2026-06-15' }
+
+    const small = await documents.createDraft(maker, 'invoice', {
+      ...base,
+      idempotencyKey: 'small',
+      lines: line(1000n),
+    })
+    expect((await documents.post(maker, small.id)).status).toBe('posted')
+
+    const big = await documents.createDraft(maker, 'invoice', {
+      ...base,
+      idempotencyKey: 'big',
+      lines: line(50000n),
+    })
+    await expect(documents.post(maker, big.id)).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    expect((await documents.get(maker, big.id)).status).toBe('draft')
+
+    const issued = await documents.issueInvoice(maker, {
+      ...base,
+      idempotencyKey: 'big-issue',
+      lines: line(90000n),
+    })
+    expect(issued.status).toBe('pending_approval')
+    expect(issued.journalId).toBeNull()
+    await documents.approve(documentsCtx('u_checker'), issued.id)
+    expect((await documents.post(maker, issued.id)).status).toBe('posted')
+
+    const below = await documents.createDraft(maker, 'invoice', {
+      ...base,
+      idempotencyKey: 'below',
+      lines: line(10n),
+    })
+    expect((await documents.submitForApproval(maker, below.id)).status).toBe('approved')
+  })
+
+  it('void cancels a pending approval request', async () => {
+    const booted = await bootDocuments()
+    const { erp, documents } = booted
+    const ctx = documentsCtx('u_maker')
+    const s = await setup(booted)
+    const draft = await documents.createDraft(ctx, 'invoice', {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'void-pending',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100n, 'UGX') }],
+    })
+    await documents.submitForApproval(ctx, draft.id)
+    expect((await documents.void(ctx, draft.id, 'not needed')).status).toBe('void')
+    expect(await erp.approvals.findForEntity(ctx, 'document', draft.id)).toMatchObject({
+      status: 'cancelled',
+    })
+    await expect(documents.approve(documentsCtx('u_checker'), draft.id)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    })
+  })
+
+  it('stores metadata with the document and covers it with the idempotency key', async () => {
+    const booted = await bootDocuments()
+    const { documents } = booted
+    const ctx = documentsCtx()
+    const s = await setup(booted)
+    const input = {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'meta-1',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100n, 'UGX') }],
+      metadata: { orderRef: 'PO-7', tags: ['a', 'b'] },
+    }
+    const draft = await documents.createDraft(ctx, 'invoice', input)
+    expect(draft.metadata).toEqual({ orderRef: 'PO-7', tags: ['a', 'b'] })
+    expect((await documents.get(ctx, draft.id)).metadata).toEqual(input.metadata)
+    const replay = await documents.createDraft(ctx, 'invoice', {
+      ...input,
+      metadata: { tags: ['a', 'b'], orderRef: 'PO-7' },
+    })
+    expect(replay.id).toBe(draft.id)
+    await expect(
+      documents.createDraft(ctx, 'invoice', {
+        ...input,
+        metadata: { orderRef: 'PO-8', tags: ['a', 'b'] },
+      }),
+    ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' })
+  })
+
+  it('numbers gapless series when posting, so unposted drafts leave no gaps', async () => {
+    const booted = await bootDocuments({ gaplessSeries: ['INV'] })
+    const { documents } = booted
+    const ctx = documentsCtx()
+    const s = await setup(booted)
+    const make = (key: string) =>
+      documents.createDraft(ctx, 'invoice', {
+        partyId: s.partyId,
+        currency: 'UGX',
+        occurredOn: '2026-06-15',
+        idempotencyKey: key,
+        lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100n, 'UGX') }],
+      })
+    const abandoned = await make('g-1')
+    const kept = await make('g-2')
+    expect(abandoned.number).toBeNull()
+    await documents.void(ctx, abandoned.id, 'abandoned')
+    expect((await documents.post(ctx, kept.id)).number).toBe('000001')
+    const quote = await documents.createDraft(ctx, 'quote', {
+      partyId: s.partyId,
+      currency: 'UGX',
+      idempotencyKey: 'q-1',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100n, 'UGX') }],
+    })
+    expect(quote.number).toBe('000001')
+  })
+
+  it('verify passes on consistent documents and reports tampering', async () => {
+    const booted = await bootDocuments()
+    const { documents, executor } = booted
+    const ctx = documentsCtx()
+    const s = await setup(booted)
+    const doc = await documents.issueInvoice(ctx, {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'verify-1',
+      lines: [
+        { description: 'Work', quantity: '2', unitPrice: Money.of(500n, 'UGX'), taxCode: 'VAT18' },
+      ],
+    })
+    expect(await documents.verify(ctx)).toMatchObject({
+      valid: true,
+      documentsChecked: 1,
+      issues: [],
+    })
+    await executor.execute('update document set paid_minor = 5, total_minor = 9 where id = ?', [
+      doc.id,
+    ])
+    const result = await documents.verify(ctx)
+    expect(result.valid).toBe(false)
+    expect(result.issues.map((issue) => issue.kind).sort()).toEqual([
+      'status_mismatch',
+      'totals_mismatch',
+    ])
+  })
+
+  it('refuses status changes the state machine does not allow', async () => {
+    const booted = await bootDocuments()
+    const { documents } = booted
+    const ctx = documentsCtx()
+    const s = await setup(booted)
+    const doc = await documents.issueInvoice(ctx, {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'sm-1',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100n, 'UGX') }],
+    })
+    await expect(documents.submitForApproval(ctx, doc.id)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    })
+    await expect(documents.approve(documentsCtx('u_checker'), doc.id)).rejects.toMatchObject({
+      code: 'CONFLICT',
+    })
+    await documents.void(ctx, doc.id, 'error')
+    await expect(documents.post(ctx, doc.id)).rejects.toMatchObject({ code: 'CONFLICT' })
   })
 })

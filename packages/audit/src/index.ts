@@ -3,6 +3,14 @@
  *
  * @module @pimacore/audit
  */
-export * from './schema'
-export * from './service'
+export { recomputeHash, type TrailEvidence, verifyTrail } from './domain'
+export * from './operations'
+export { auditTables } from './schema'
+export {
+  type AuditRecordInput,
+  type AuditService,
+  audit,
+  createAuditService,
+  type SeqRangeInput,
+} from './service'
 export * from './types'

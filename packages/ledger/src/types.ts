@@ -1,4 +1,4 @@
-import { invalidInput, type Money } from '@pimacore/core'
+import type { Money } from '@pimacore/core'
 
 export type AccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 export type NormalBalance = 'debit' | 'credit'
@@ -77,30 +77,6 @@ export interface PostingRule {
   readonly lines: readonly RuleLineInput[]
 }
 
-/** Turn rule legs into signed journal lines. Balance is still asserted by `post`. */
-export function buildLinesFromRules(rule: PostingRule): JournalLineInput[] {
-  if (!Number.isInteger(rule.version) || rule.version < 1) {
-    throw invalidInput(`Posting rule ${rule.id} has an invalid version: ${rule.version}.`, {
-      ruleId: rule.id,
-      version: rule.version,
-    })
-  }
-  return rule.lines.map((line, index) => {
-    if (line.amount.isZero()) {
-      throw invalidInput(`Posting rule ${rule.id} line ${index} is zero.`, {
-        ruleId: rule.id,
-        index,
-        accountId: line.accountId,
-      })
-    }
-    const magnitude = line.amount.abs()
-    return {
-      accountId: line.accountId,
-      amount: line.direction === 'debit' ? magnitude : magnitude.negate(),
-    }
-  })
-}
-
 export interface PostJournalInput {
   /** The accounting date, `YYYY-MM-DD`, used to pick the period. */
   readonly occurredOn: string
@@ -154,4 +130,48 @@ export interface TrialBalanceRow {
   readonly debit: string
   /** Minor units as a string; credit side of the signed balance. */
   readonly credit: string
+}
+
+export interface CreateAccountInput {
+  readonly code: string
+  readonly name: string
+  readonly type: AccountType
+  readonly normalBalance: NormalBalance
+  /** Omit or pass null for an account that accepts more than one currency. */
+  readonly currency?: string | null
+  readonly parentId?: string | null
+  readonly balanceMode?: BalanceMode
+}
+
+export interface ReverseJournalInput {
+  readonly idempotencyKey: string
+  /** Defaults to the original journal's date. */
+  readonly occurredOn?: string
+}
+
+export interface PostResult {
+  readonly journal: Journal
+  /** True when the idempotency key had already been used. */
+  readonly replayed: boolean
+}
+
+export interface JournalLine {
+  readonly id: string
+  readonly accountId: string
+  readonly amount: Money
+  readonly memo: string | null
+}
+
+/** One mismatch found by `verify`. */
+export interface LedgerIssue {
+  readonly kind: 'journal_unbalanced' | 'journal_pending' | 'snapshot_mismatch'
+  readonly message: string
+  readonly details: Readonly<Record<string, string>>
+}
+
+export interface LedgerVerifyResult {
+  readonly valid: boolean
+  readonly journalsChecked: number
+  readonly snapshotsChecked: number
+  readonly issues: readonly LedgerIssue[]
 }

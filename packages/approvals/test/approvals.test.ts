@@ -118,4 +118,57 @@ describe('approvals service', () => {
     expect(resubmitted.status).toBe('pending')
     expect(resubmitted.id).not.toBe(req.id)
   })
+
+  it('cancels a pending request, lists by status, and keeps owner-only operations internal', async () => {
+    const { approvals, erp } = await bootApprovals()
+    const requester = approvalsCtx('u_req')
+    const pending = await approvals.request(requester, 'expense', 'exp-1')
+    const other = await approvals.request(requester, 'expense', 'exp-2')
+    const cancelled = await approvals.cancel(requester, pending.id, 'raised by mistake')
+    expect(cancelled.status).toBe('cancelled')
+    // Cancelling again changes nothing.
+    expect((await approvals.cancel(requester, pending.id, 'again')).status).toBe('cancelled')
+    await expect(
+      approvals.decide(approvalsCtx('u_chk'), pending.id, 'approve'),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+    })
+    expect((await approvals.list(requester, { status: 'pending' })).map((r) => r.id)).toEqual([
+      other.id,
+    ])
+    expect(await approvals.list(requester, { entityType: 'nothing' })).toEqual([])
+
+    const internal = erp
+      .describe()
+      .operations.filter((op) => op.internal === true)
+      .map((op) => op.name)
+    expect(internal).toEqual([
+      'approvals.request.cancel_owned',
+      'approvals.request.decide_owned',
+      'approvals.request.open',
+    ])
+    await expect(
+      erp.execute('approvals.request.open', requester, {
+        entityType: 'expense',
+        entityId: 'exp-3',
+        decideVia: 'anything.goes',
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('reports whether the rule in force covers an amount', async () => {
+    const { approvals } = await bootApprovals()
+    const ctx = approvalsCtx()
+    expect(await approvals.isRequired(ctx, 'invoice', Money.of(1n, 'USD'))).toBe(false)
+    await approvals.createRule(ctx, {
+      entityType: 'invoice',
+      threshold: Money.of(100n, 'USD'),
+      approverCount: 1,
+      roles: [],
+    })
+    expect(await approvals.isRequired(ctx, 'invoice', Money.of(99n, 'USD'))).toBe(false)
+    expect(await approvals.isRequired(ctx, 'invoice', Money.of(100n, 'USD'))).toBe(true)
+    expect(await approvals.isRequired(ctx, 'invoice', Money.of(1n, 'EUR'))).toBe(true)
+    expect(await approvals.listRules(ctx)).toHaveLength(1)
+  })
 })

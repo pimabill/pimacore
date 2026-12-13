@@ -54,7 +54,7 @@ pnpm --filter @pimacore/example-quickstart start
    })
    ```
 
-4. **Require approval.** Every invoice above zero needs one approver who is not its author.
+4. **Require approval.** Every document at or above zero needs one approver who is not the person who submitted it.
 
    ```ts
    await erp.approvals.createRule(maker, { entityType: 'document', threshold: Money.of(0n, 'UGX'), approverCount: 1, roles: [] })
@@ -72,13 +72,13 @@ pnpm --filter @pimacore/example-quickstart start
      idempotencyKey: 'invoice-1042',
      lines: [{ description: 'Consulting', quantity: '1', unitPrice: Money.fromDecimal('100000', 'UGX'), taxCode: 'VAT18' }],
    })
-   await erp.documents.submitForApproval(maker, draft.id)
+   await erp.documents.submitForApproval(maker, draft.id)       // pending_approval
+   await erp.documents.approve(checker, draft.id, 'looks good') // approved; the maker could not do this
 
-   const request = await erp.approvals.findForEntity(maker, 'document', draft.id)
-   await erp.approvals.decide(checker, request.id, 'approve', 'looks good')
-
-   const posted = await erp.documents.post(maker, draft.id) // numbered, posted to the ledger
+   const posted = await erp.documents.post(maker, draft.id) // posted to the ledger
    ```
+
+   Posting a covered draft before it is approved fails with `APPROVAL_REQUIRED`. `erp.documents.issueInvoice` does create-and-post in one call, and submits for approval instead of posting when the rule covers the total.
 
 6. **Take payment and allocate it.**
 

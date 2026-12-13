@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { auditSinkToken, provide } from '../src/contracts'
 import { ctx, systemActor } from '../src/ctx'
 import { type CreateErpOptions, createErp, type Erp } from '../src/erp'
 import { defineModule, type ModuleManifest, type ModuleRuntime } from '../src/module'
@@ -45,6 +46,7 @@ function auditStub() {
     id: 'audit',
     version: '0.1.0',
     services: { audit: () => service },
+    provides: [provide(auditSinkToken, () => service)],
     permissions: ['audit.read'],
   })
 }
@@ -128,10 +130,7 @@ describe('createErp', () => {
       id: 'audit',
       version: '0.1.0',
       services: {
-        audit: (runtime: ModuleRuntime) => ({
-          async append(context: ReturnType<typeof ctx>) {
-            auditedExecutors.push((await runtime.resolveDb(context)).executor)
-          },
+        audit: () => ({
           async verify() {
             return { valid: true }
           },
@@ -140,6 +139,13 @@ describe('createErp', () => {
           },
         }),
       },
+      provides: [
+        provide(auditSinkToken, (runtime: ModuleRuntime) => ({
+          async append(context: ReturnType<typeof ctx>) {
+            auditedExecutors.push((await runtime.resolveDb(context)).executor)
+          },
+        })),
+      ],
       permissions: ['audit.read'],
     })
 

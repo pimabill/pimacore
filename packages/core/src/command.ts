@@ -43,6 +43,12 @@ interface OperationBase<I> {
   readonly input: Schema<I>
   /** One sentence for `describe()`, generated docs and agents. */
   readonly description: string
+  /**
+   * Only other modules may run it, through their internal API
+   * (`runtime.runInternal`). A public call is refused, and `describe()`
+   * marks it so generated HTTP and agent surfaces leave it out.
+   */
+  readonly internal?: boolean
 }
 
 // `handler` is declared as a method, not a function-typed property, so a
@@ -52,6 +58,13 @@ interface OperationBase<I> {
 // schema.
 export interface CommandDef<I = unknown, O = unknown> extends OperationBase<I> {
   readonly kind: 'command'
+  /**
+   * Only for commands whose sole writes are audit-trail integrity records
+   * that `audit.verify` checks (an anchor, an event recorded directly).
+   * Auditing them again would be circular. The reason is listed in
+   * `describe()`. Every other command must audit or declare itself unchanged.
+   */
+  readonly selfAudited?: string
   handler(cx: CommandContext, input: I): Promise<O>
 }
 
@@ -108,7 +121,17 @@ export async function runOperation<I, O>(
       details: { operation: def.name },
     })
   }
-  if (!options.trusted) assertPermission(ctx, def.permission)
+  if (!options.trusted) {
+    if (def.internal === true) {
+      throw new ErpError({
+        code: knownErrorCodes.FORBIDDEN,
+        message: `Operation ${def.name} is internal to its module and cannot be called directly.`,
+        fix: "Call the public operation that uses it, or reach it through the providing module's internal API from another module.",
+        details: { operation: def.name },
+      })
+    }
+    assertPermission(ctx, def.permission)
+  }
   const input = def.input.parse(rawInput)
 
   if (def.kind === 'query') return def.handler({ ctx, runtime }, input)
@@ -142,7 +165,7 @@ export async function runOperation<I, O>(
         details: { operation: def.name },
       })
     }
-    if (audits.length === 0 && unchangedReason === undefined) {
+    if (audits.length === 0 && unchangedReason === undefined && def.selfAudited === undefined) {
       throw new ErpError({
         code: knownErrorCodes.MODULE_INVALID,
         message: `Command ${def.name} completed without recording an audit entry.`,

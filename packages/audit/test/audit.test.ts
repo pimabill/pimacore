@@ -7,13 +7,13 @@ describe('audit service on sqlite', () => {
     const { erp } = booted
     const ctx = auditCtx('t_main')
 
-    const first = await erp.audit.append(ctx, {
+    const first = await erp.audit.record(ctx, {
       action: 'doc.created',
       entityType: 'document',
       entityId: 'd1',
       changes: { status: { from: null, to: 'draft' } },
     })
-    const second = await erp.audit.append(ctx, {
+    const second = await erp.audit.record(ctx, {
       action: 'doc.posted',
       entityType: 'document',
       entityId: 'd1',
@@ -43,7 +43,7 @@ describe('audit service on sqlite', () => {
     const ctx = auditCtx('t_tamper')
 
     for (let i = 0; i < 3; i += 1) {
-      await erp.audit.append(ctx, {
+      await erp.audit.record(ctx, {
         action: 'doc.updated',
         entityType: 'document',
         entityId: 'd9',
@@ -84,7 +84,7 @@ describe('audit service on sqlite', () => {
     const alice = auditCtx('t_alice')
     const bob = auditCtx('t_bob')
 
-    await erp.audit.append(alice, {
+    await erp.audit.record(alice, {
       action: 'doc.created',
       entityType: 'document',
       entityId: 'shared-id',
@@ -100,13 +100,13 @@ describe('audit service on sqlite', () => {
     const { erp, rawDb } = booted
     const ctx = auditCtx('t_chain')
 
-    const first = await erp.audit.append(ctx, {
+    const first = await erp.audit.record(ctx, {
       action: 'a.one',
       entityType: 'thing',
       entityId: 'x',
       changes: {},
     })
-    const second = await erp.audit.append(ctx, {
+    const second = await erp.audit.record(ctx, {
       action: 'a.two',
       entityType: 'thing',
       entityId: 'x',
@@ -141,13 +141,13 @@ describe('audit service on sqlite', () => {
     const { erp } = booted
     const ctx = auditCtx('t_auto')
 
-    await erp.audit.append(ctx, {
+    await erp.audit.record(ctx, {
       action: 'a.one',
       entityType: 'thing',
       entityId: 'x',
       changes: { secret: { from: null, to: 'hunter2' } },
     })
-    const second = await erp.audit.append(ctx, {
+    const second = await erp.audit.record(ctx, {
       action: 'a.two',
       entityType: 'thing',
       entityId: 'x',

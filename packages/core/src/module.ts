@@ -90,10 +90,21 @@ export interface ModuleRuntime {
   /** Gapless, transactional number allocation. */
   readonly sequences: SequencePort
   /** Run a command or query through the kernel pipeline, permission-checked. */
-  run<I, O>(operation: OperationDef<I, O>, ctx: Ctx, input: I): Promise<O>
+  run<I, O>(operation: OperationDef<I, O>, ctx: Ctx, input: OperationInput<I>): Promise<O>
   /** Run without the permission check, for internal APIs. Still validated and audited. */
-  runInternal<I, O>(operation: OperationDef<I, O>, ctx: Ctx, input: I): Promise<O>
+  runInternal<I, O>(operation: OperationDef<I, O>, ctx: Ctx, input: OperationInput<I>): Promise<O>
 }
+
+/**
+ * What a caller may pass for an operation whose parsed input is `I`: the
+ * same shape, except that an optional field may also be given as
+ * `undefined`. The input schema drops it before the handler runs.
+ */
+export type OperationInput<I> = I extends object
+  ? I extends readonly unknown[]
+    ? I
+    : { readonly [K in keyof I]: I[K] | (undefined extends I[K] ? undefined : never) }
+  : I
 
 export type ServiceFactory<R = unknown> = (runtime: ModuleRuntime) => R
 

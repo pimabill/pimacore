@@ -71,6 +71,10 @@ export const createWidget = defineCommand({
 - The input schema validates strictly, so unknown keys are rejected. It is also exported as JSON Schema by `erp.describe().operations`, for docs, forms and agents.
 - Public entry points call `runtime.run(command, ctx, input)`. Other modules reach you through your internal API, which calls `runtime.runInternal(...)`: the same pipeline without the permission check, because authorization already happened at the caller's public entry point.
 - Read dependencies with `useDeps(runtime, deps)` inside method bodies, never while a factory runs, so they bind to the caller's transaction.
+- The built-in modules publish internal APIs you can depend on: `ledgerApi` (post, reverse, lock a period), `partiesApi`, `catalogApi`, `settingsApi`, `approvalsApi` and `documentsApi`. For example, a pack that posts journals declares `deps: { ledger: ledgerApi }`.
+- Mark a command `internal: true` when it is only a step inside other modules' commands. It is then refused when called directly, and `describe()` flags it so generated APIs leave it out.
+- When your command locks rows in other modules, follow the lock order: period, payment, document, approval request, then accounts sorted by id. `ledgerApi.lockPeriod(ctx, date)` takes the period lock first.
+- Define a `<your-module>.verify` query that checks your data's invariants; `erp.verify()` runs it with the others.
 - Queries go through Kysely (`kyselyFor` + `scopedTable`), which builds the tenant predicate in. Services have no raw-SQL path.
 - Errors are `ErpError` with a stable `code` and a `fix`. Set `retryable: true` only when retrying the whole host transaction is the correct response.
 - When a command locks rows owned by several modules, lock in this order to avoid deadlocks: period → payment → document → approval request → accounts sorted by id.

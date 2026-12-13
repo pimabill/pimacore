@@ -2,7 +2,8 @@ import { audit } from '@pimacore/audit'
 import type { Ctx, Erp, SqlExecutor } from '@pimacore/core'
 import { createKysely } from '@pimacore/storage'
 import { bootErp, openSqlite } from '@pimacore/test-kit'
-import { type LedgerDatabase, ledger } from '../src/index'
+import { ledger } from '../src/index'
+import type { LedgerDatabase } from '../src/store'
 
 export type LedgerModule = ReturnType<typeof ledger>
 export type AuditModule = ReturnType<typeof audit>

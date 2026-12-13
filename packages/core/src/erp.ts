@@ -1,6 +1,7 @@
 import { type Clock, systemClock } from './clock'
 import { type OperationDef, runOperation } from './command'
 import { defineConfig, type ErpConfigInput, type ResolvedErpConfig } from './config'
+import { auditSinkToken } from './contracts'
 import type { Ctx } from './ctx'
 import { ErpError, invalidInput, knownErrorCodes } from './errors'
 import {
@@ -30,6 +31,10 @@ export interface OperationDescription {
   readonly permission: string
   readonly description: string
   readonly input: JsonSchema
+  /** Set on the few commands that write only audit-integrity records. */
+  readonly selfAudited?: string
+  /** Only other modules may run it; leave it out of public surfaces. */
+  readonly internal?: true
 }
 
 export interface ModuleDescription {
@@ -79,7 +84,27 @@ export type Erp<M extends readonly ModuleManifest[] = readonly ModuleManifest[]>
   readonly dialect: DialectKind
   withTx(executor: SqlExecutor): Erp<M>
   describe(): ErpDescription
+  /**
+   * Run any public operation by the name `describe()` lists, with untyped
+   * input: the entry point for HTTP handlers, RPC and agents. The input is
+   * validated by the operation's schema and the permission is checked, as
+   * through the typed services. Internal operations are refused.
+   */
+  execute(operation: string, ctx: Ctx, input: unknown): Promise<unknown>
+  /**
+   * Run every installed module's `<module>.verify` query (ledger, documents,
+   * payments, audit, and any pack that defines one) and combine the results.
+   * Each check needs its own read permission on `ctx`.
+   */
+  verify(ctx: Ctx): Promise<ErpVerifyResult>
 } & ErpServices<M>
+
+/** The combined result of `erp.verify()`: valid only when every module's check is. */
+export interface ErpVerifyResult {
+  readonly valid: boolean
+  /** Each module's own result, keyed by module id. */
+  readonly modules: Readonly<Record<string, { readonly valid: boolean } & Record<string, unknown>>>
+}
 
 /**
  * Builds the outbox writer for one binding (default executor or a `withTx`
@@ -111,10 +136,6 @@ export interface CreateErpOptions<M extends readonly ModuleManifest[]> {
   readonly outbox?: OutboxPortFactory
   /** Sequence allocator from `@pimacore/storage`. Needed by modules that number documents. */
   readonly sequences?: SequencePortFactory
-}
-
-interface AuditServiceLike {
-  append(ctx: Ctx, input: AuditAppendInput): Promise<void>
 }
 
 /** Shared with the umbrella `createErp`, which performs the same dialect check. */
@@ -172,6 +193,16 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
   const registered = new Set<OperationDef>(
     ordered.flatMap((module) => [...(module.commands ?? []), ...(module.queries ?? [])]),
   )
+  const byName = new Map<string, OperationDef>(
+    [...registered].map((operation) => [operation.name, operation]),
+  )
+  const verifiers = ordered.flatMap((module) =>
+    (module.queries ?? [])
+      .filter(
+        (operation) => operation.name === `${module.id}.verify` && operation.internal !== true,
+      )
+      .map((operation) => ({ module: module.id, operation })),
+  )
   const operations: OperationDescription[] = ordered.flatMap((module) =>
     [...(module.commands ?? []), ...(module.queries ?? [])].map((operation) => ({
       name: operation.name,
@@ -180,6 +211,10 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       permission: operation.permission,
       description: operation.description,
       input: operation.input.toJSONSchema(),
+      ...(operation.internal === true ? { internal: true as const } : {}),
+      ...(operation.kind === 'command' && operation.selfAudited !== undefined
+        ? { selfAudited: operation.selfAudited }
+        : {}),
     })),
   )
   operations.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
@@ -187,7 +222,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
   const router: TenantRouter = options.tenancy ?? defaultRouter(options.db)
 
   // The audit module is mandatory and cannot be removed. Core
-  // discovers it structurally — by the `audit` service — so core never
+  // finds its sink by `auditSinkToken` and its public `audit` service, so core never
   // imports the audit package. The sink is bound per build (below): each
   // `withTx` handle's services must audit through that handle's transaction,
   // and concurrent handles must never cross-wire.
@@ -212,14 +247,16 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
   const build = (executorOverride?: SqlExecutor): Erp<M> => {
     const resolveDb: ScopedDbResolver = (context: Ctx) => baseResolve(context, executorOverride)
     const outboxPort = outboxFactory(resolveDb, clock)
+    const noSequences = async (): Promise<never> => {
+      throw invalidInput(
+        'No sequence allocator is bound.',
+        undefined,
+        'Pass sequences: createSequencePort() from @pimacore/storage, or import createErp from the umbrella pimacore package, which wires it.',
+      )
+    }
     const sequencePort: SequencePort = sequencesFactory?.(resolveDb, dialect) ?? {
-      next: async () => {
-        throw invalidInput(
-          'No sequence allocator is bound.',
-          undefined,
-          'Pass sequences: createSequencePort() from @pimacore/storage, or import createErp from the umbrella pimacore package, which wires it.',
-        )
-      },
+      next: noSequences,
+      current: noSequences,
     }
     let auditSink: AuditSink | undefined
     const services: Record<string, unknown> = {}
@@ -258,19 +295,21 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       }
     }
 
-    const auditService = services.audit as AuditServiceLike | undefined
+    const sink = internals[auditSinkToken.id] as Partial<AuditSink> | undefined
+    const auditService = services.audit as Record<string, unknown> | undefined
     if (
+      sink === undefined ||
+      typeof sink.append !== 'function' ||
       auditService === undefined ||
-      typeof auditService.append !== 'function' ||
-      typeof (auditService as { verify?: unknown }).verify !== 'function' ||
-      typeof (auditService as { timeline?: unknown }).timeline !== 'function'
+      typeof auditService.verify !== 'function' ||
+      typeof auditService.timeline !== 'function'
     ) {
       throw moduleInvalid(
         'pimacore requires the audit module, and it cannot be disabled or removed.',
         'Pass audit() from @pimacore/audit in modules — or import createErp from the umbrella pimacore package, which installs it automatically.',
       )
     }
-    auditSink = auditService
+    auditSink = sink as AuditSink
 
     const erp: Record<string, unknown> = {
       modules: ordered,
@@ -285,6 +324,28 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
           )
         }
         return build(executor)
+      },
+      execute: (name: string, context: Ctx, input: unknown) => {
+        const operation = byName.get(name)
+        if (operation === undefined) {
+          return Promise.reject(
+            new ErpError({
+              code: knownErrorCodes.NOT_FOUND,
+              message: `No installed module defines an operation named ${JSON.stringify(name)}.`,
+              fix: 'Use a name listed by erp.describe().operations.',
+              details: { operation: name },
+            }),
+          )
+        }
+        return runtime.run(operation, context, input as never)
+      },
+      verify: async (context: Ctx): Promise<ErpVerifyResult> => {
+        const modules: Record<string, { valid: boolean } & Record<string, unknown>> = {}
+        for (const { module, operation } of verifiers) {
+          const result = (await runtime.run(operation, context, {} as never)) as { valid?: unknown }
+          modules[module] = { ...(result as Record<string, unknown>), valid: result.valid === true }
+        }
+        return { valid: Object.values(modules).every((result) => result.valid), modules }
       },
       describe: (): ErpDescription => ({
         modules: ordered.map((module) => ({

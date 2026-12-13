@@ -1,6 +1,6 @@
 import { Money } from '@pimacore/core'
 import { describe, expect, it } from 'vitest'
-import { assertBalanced, balanceByCurrency } from '../src/balances'
+import { assertBalanced, balanceByCurrency } from '../src/domain'
 import type { JournalLineInput } from '../src/types'
 
 const usd = (amount: bigint): Money => Money.of(amount, 'USD')

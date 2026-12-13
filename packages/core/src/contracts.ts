@@ -1,5 +1,6 @@
 import { ErpError, knownErrorCodes } from './errors'
 import type { ModuleRuntime } from './module'
+import type { AuditSink } from './ports'
 
 /**
  * Module contracts. A module publishes a token for its internal
@@ -68,3 +69,20 @@ export function useDeps<const D extends TokenMap>(runtime: ModuleRuntime, deps: 
   }
   return out as DepsOf<D>
 }
+
+/**
+ * An internal API that may be absent: the provider is an optional module
+ * (settings, for example). Returns undefined when no installed module
+ * provides it. Read it in method bodies, never while a factory runs.
+ */
+export function optionalDep<T>(runtime: ModuleRuntime, dependency: Token<T>): T | undefined {
+  return runtime.internals[dependency.id] as T | undefined
+}
+
+/**
+ * The audit sink the kernel writes every audit entry through. The audit
+ * module provides it; core finds it by this token, so core never imports
+ * the audit package. It is internal: hosts record their own events through
+ * the audit module's permissioned `record` command.
+ */
+export const auditSinkToken: Token<AuditSink> = token<AuditSink>('audit')

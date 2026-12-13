@@ -55,19 +55,24 @@ Input errors name the exact field, for example `details.path: "lines[1].amount"`
 
 ## Schemas for tools and forms
 
-Operations defined as commands export their input as JSON Schema through `erp.describe().operations`, along with their name, permission and description. That is the shape tool definitions, OpenAPI documents and generated forms need:
+Every operation exports its input as JSON Schema through `erp.describe().operations`, along with its name, permission and a one-sentence description. That is the shape tool definitions, OpenAPI documents and generated forms need. Run the call the model chooses with `erp.execute`, which validates the input and checks the permission like any other call:
 
 ```ts
 const tools = erp.describe().operations
-  .filter((op) => op.kind === 'command')
+  .filter((op) => !op.internal)
   .map((op) => ({ name: op.name, description: op.description, input_schema: op.input }))
+
+// When the model calls a tool:
+const result = await erp.execute(call.name, agentCtx, call.input)
 ```
+
+Money in tool input is `{ "amount": "<minor units>", "currency": "UGX" }`, and quantities are decimal strings, so nothing is rounded on the way in. An input with an unknown or misspelt field is rejected with `INVALID_INPUT` and the path of the field.
 
 ## Guardrails for automated callers
 
 When an agent or automation calls pimacore on behalf of your business, the same controls that protect you from human mistakes apply:
 
 - **Least privilege.** Give the automation its own actor (`type: 'api_key'`) with only the permissions it needs. A missing permission fails with `FORBIDDEN`.
-- **Maker-checker.** Approval rules can require one or more approvers, distinct from the maker, for documents above a threshold, so an automated maker cannot approve its own work.
+- **Maker-checker.** Approval rules can require one or more approvers, distinct from the maker, for documents at or above a threshold. A covered document cannot post until approved (`APPROVAL_REQUIRED`), so an automated maker cannot push its own work through.
 - **A complete record.** Every change records its actor in the hash-verified audit trail. `erp.audit.timeline()` shows exactly what the automation did.
 - **Safe retries.** Idempotency keys mean an agent that retries after a timeout replays the original result instead of posting twice.

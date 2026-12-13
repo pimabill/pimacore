@@ -42,9 +42,8 @@ const PERMISSIONS = [
   'documents.submit',
   'documents.post',
   'documents.void',
+  'documents.approve',
   'approvals.read',
-  'approvals.request',
-  'approvals.decide',
   'approvals.rules',
   'payments.read',
   'payments.write',
@@ -143,9 +142,8 @@ const draft = await erp.documents.createDraft(maker, 'invoice', {
   ],
 })
 await erp.documents.submitForApproval(maker, draft.id)
-const request = await erp.approvals.findForEntity(maker, 'document', draft.id)
-if (request === null) throw new Error('approval request missing')
-await erp.approvals.decide(checker, request.id, 'approve', 'looks good')
+// A different user approves: the maker cannot approve their own submission.
+await erp.documents.approve(checker, draft.id, 'looks good')
 const posted = await erp.documents.post(maker, draft.id)
 console.log(
   'invoice    %s %s %s total %s (journal %s)',

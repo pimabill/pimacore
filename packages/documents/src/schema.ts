@@ -5,7 +5,8 @@ export const documentTable: TableDef = table('document', (t) => {
   t.column(col.text('id').notNull())
   t.column(col.text('type').notNull())
   t.column(col.text('series').notNull())
-  t.column(col.text('number').notNull())
+  // Null only for a draft in a gapless series: it is numbered when posted.
+  t.column(col.text('number'))
   t.column(col.text('party_id').notNull())
   t.column(col.text('currency').notNull())
   t.column(col.text('status').notNull())
@@ -18,6 +19,7 @@ export const documentTable: TableDef = table('document', (t) => {
   t.column(col.text('rule_id'))
   t.column(col.bigint('rule_version'))
   t.column(col.text('void_reason'))
+  t.column(col.longtext('metadata_json'))
   t.column(col.timestamp('created_at').notNull())
   t.primaryKey('tenant_id', 'id')
   t.unique('uq_document_number', ['tenant_id', 'series', 'type', 'number'])
@@ -58,14 +60,6 @@ export const documentLinkTable: TableDef = table('document_link', (t) => {
   t.unique('uq_document_link', ['tenant_id', 'document_id', 'linked_document_id', 'kind'])
   t.foreignKey(['tenant_id', 'document_id'], 'document', ['tenant_id', 'id'])
   t.foreignKey(['tenant_id', 'linked_document_id'], 'document', ['tenant_id', 'id'])
-})
-
-export const documentCounterTable: TableDef = table('document_counter', (t) => {
-  t.column(col.text('tenant_id').notNull())
-  t.column(col.text('series').notNull())
-  t.column(col.text('document_type').notNull())
-  t.column(col.bigint('next_value').notNull().default(0))
-  t.primaryKey('tenant_id', 'series', 'document_type')
 })
 
 export const documentIdempotencyTable: TableDef = table('document_idempotency', (t) => {
@@ -119,7 +113,6 @@ export const documentsTables: readonly TableDef[] = [
   documentTable,
   documentLineTable,
   documentLinkTable,
-  documentCounterTable,
   documentIdempotencyTable,
   postingRuleSetTable,
   postingRuleLegTable,

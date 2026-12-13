@@ -6,7 +6,7 @@ describe('audit verify detects removed rows', () => {
     const booted = await boot()
     const ctx = auditCtx('t_gaps')
     for (let i = 0; i < count; i += 1) {
-      await booted.erp.audit.append(ctx, {
+      await booted.erp.audit.record(ctx, {
         action: 'doc.updated',
         entityType: 'document',
         entityId: 'd1',

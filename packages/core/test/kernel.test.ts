@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defineCommand, defineQuery } from '../src/command'
-import { provide, token, useDeps } from '../src/contracts'
+import { auditSinkToken, provide, token, useDeps } from '../src/contracts'
 import { ctx, systemActor } from '../src/ctx'
 import { createErp, type Erp } from '../src/erp'
 import { defineModule, type ModuleManifest, type ModuleRuntime, sortModules } from '../src/module'
@@ -27,11 +27,15 @@ const appended: string[] = []
 const auditModule = defineModule({
   id: 'audit',
   version: '0.1.0',
-  services: {
-    audit: () => ({
+  provides: [
+    provide(auditSinkToken, () => ({
       async append(_ctx: unknown, input: { action: string }) {
         appended.push(input.action)
       },
+    })),
+  ],
+  services: {
+    audit: () => ({
       async verify() {
         return { valid: true }
       },

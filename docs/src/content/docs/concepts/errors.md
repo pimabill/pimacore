@@ -32,6 +32,7 @@ try {
 | `NOT_FOUND` | The record does not exist in this tenant |
 | `FORBIDDEN` | The context lacks the required permission, or the tenant does not match |
 | `CONFLICT` | The operation is not allowed in the record's current state |
+| `APPROVAL_REQUIRED` | The approval rule covers this document and it has not been approved; submit it and have a different user approve it |
 | `IDEMPOTENCY_CONFLICT` | The idempotency key was already used with a different payload |
 | `RETRYABLE_CONFLICT` | A concurrent transaction won a race; retry the whole transaction |
 | `PERIOD_CLOSED` | The date falls in a closed accounting period |

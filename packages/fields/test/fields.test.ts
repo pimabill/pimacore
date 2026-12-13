@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type FieldDefinition, normaliseFieldValue } from '../src/types'
+import { normaliseFieldValue } from '../src/domain'
+import type { FieldDefinition } from '../src/types'
 
 function definition(overrides: Partial<FieldDefinition> = {}): FieldDefinition {
   return {

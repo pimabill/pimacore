@@ -92,7 +92,7 @@ const modules = [
   {
     name: 'Documents',
     pkg: 'documents',
-    text: 'Invoices and bills with exact-decimal lines, per-line tax, gapless numbering, approval and posting rules.',
+    text: 'Invoices and bills with exact-decimal lines, per-line tax, an explicit lifecycle, gapless numbering, approval and posting rules.',
   },
   {
     name: 'Payments',
@@ -334,8 +334,8 @@ const proofs = [
             <ul class="ticks">
               <li><strong>Docs in one request.</strong> <a href={url('llms.txt')}>/llms.txt</a> and <a href={url('llms-full.txt')}>/llms-full.txt</a> give assistants the whole guide.</li>
               <li><strong>Errors that say how to fix them.</strong> A stable <code>code</code>, a <code>fix</code> and a <code>retryable</code> flag on every failure.</li>
-              <li><strong>Schemas, not prose.</strong> Operations defined as commands export their input as JSON Schema through <code>erp.describe()</code>, ready for forms, OpenAPI and tool definitions.</li>
-              <li><strong>Guardrails for automated writes.</strong> Permissions, maker-checker approvals and an actor on every audit event.</li>
+              <li><strong>Schemas, not prose.</strong> Every operation exports its input as JSON Schema through <code>erp.describe()</code>, and <code>erp.execute()</code> runs it by name, ready for forms, OpenAPI and tool calls.</li>
+              <li><strong>Guardrails for automated writes.</strong> Permissions, maker-checker approvals that block posting until granted, and an actor on every audit event.</li>
             </ul>
             <a class="btn btn-ghost" href={url('guides/ai-agents/')}>Working with AI agents →</a>
           </div>

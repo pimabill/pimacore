@@ -43,7 +43,7 @@ Every business system rebuilds the same records and money logic, slightly differ
 
 ## Status
 
-Pre-release: not yet published to npm, and APIs may change before 1.0. The modules are implemented and tested on PostgreSQL, MySQL and SQLite.
+pimacore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and SQLite, and APIs may change in minor releases before 1.0. Pin the version you use.
 
 ## Packages
 

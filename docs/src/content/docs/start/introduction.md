@@ -33,5 +33,5 @@ Use pimacore when your product records money or business documents, such as SaaS
 It is not a UI, a hosted accounting product, or a tax engine for a specific country. Those belong in your app or in packs.
 
 :::note[Status]
-pimacore is pre-release. APIs may change before 1.0.
+pimacore is 0.x. APIs may change in minor releases before 1.0, so pin the version you use.
 :::

@@ -15,6 +15,8 @@ pnpm test               # vitest; SQLite always, live engines when URLs are set
 pnpm lint               # biome; `pnpm format` fixes
 pnpm build
 pnpm migrations:check   # fails if a recorded migration step changed
+pnpm api:check          # fails if the public API differs from api-report.json; `pnpm api:report` updates it
+pnpm check:packages     # publint and arethetypeswrong on every published package (after build)
 pnpm docs:dev           # docs site
 ```
 
@@ -31,4 +33,5 @@ Live engines: set `PIMACORE_TEST_PG_URL` and `PIMACORE_TEST_MYSQL_URL` (e.g. `po
 - **Locking order** when a command locks rows across modules: period → payment → document → approval request → accounts sorted by id.
 - **Strict types**: no `any`, no non-null assertions (Biome enforces both).
 - **Tests**: a bug fix starts with a failing test. Shared engine helpers live in `@pimacore/test-kit`.
+- **Events**: react inside the transaction with a manifest `on` handler (listed in `listensTo`); deliver to other systems through the outbox relay.
 - **Docs**: public docs describe behaviour and usage only. Update `docs/src/content/docs` when the public API changes, and add a changeset for published packages.

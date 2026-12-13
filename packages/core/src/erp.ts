@@ -1,5 +1,5 @@
 import { type Clock, systemClock } from './clock'
-import { type OperationDef, runOperation } from './command'
+import { type EventHandler, type OperationDef, type Pipeline, runOperation } from './command'
 import { defineConfig, type ErpConfigInput, type ResolvedErpConfig } from './config'
 import { auditSinkToken } from './contracts'
 import type { Ctx } from './ctx'
@@ -45,6 +45,10 @@ export interface ModuleDescription {
   readonly permissions: readonly string[]
   readonly provides: readonly string[]
   readonly deps: readonly string[]
+  /** Events the module consumes. */
+  readonly listensTo: readonly string[]
+  /** Events it handles inside the emitting transaction (a subset of `listensTo`). */
+  readonly handles: readonly string[]
 }
 
 export interface ErpDescription {
@@ -193,6 +197,13 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
   const registered = new Set<OperationDef>(
     ordered.flatMap((module) => [...(module.commands ?? []), ...(module.queries ?? [])]),
   )
+  const handlers = new Map<string, { module: string; handle: EventHandler }[]>()
+  for (const module of ordered) {
+    for (const [event, handle] of Object.entries(module.on ?? {})) {
+      handlers.set(event, [...(handlers.get(event) ?? []), { module: module.id, handle }])
+    }
+  }
+  const pipeline: Pipeline = { registered, handlers }
   const byName = new Map<string, OperationDef>(
     [...registered].map((operation) => [operation.name, operation]),
   )
@@ -270,9 +281,9 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       internals,
       sequences: sequencePort,
       run: (operation, context, input) =>
-        runOperation(runtime, registered, operation, context, input, { trusted: false }),
+        runOperation(runtime, pipeline, operation, context, input, { trusted: false }),
       runInternal: (operation, context, input) =>
-        runOperation(runtime, registered, operation, context, input, { trusted: true }),
+        runOperation(runtime, pipeline, operation, context, input, { trusted: true }),
       resolveDb,
       audit: async (context: Ctx, input: AuditAppendInput) => {
         if (auditSink === undefined) {
@@ -356,6 +367,8 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
           permissions: [...(module.permissions ?? [])],
           provides: (module.provides ?? []).map((provision) => provision.token.id),
           deps: Object.values(module.deps ?? {}).map((dependency) => dependency.id),
+          listensTo: [...(module.listensTo ?? [])],
+          handles: Object.keys(module.on ?? {}),
         })),
         permissions: [...permissions],
         operations,

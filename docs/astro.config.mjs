@@ -96,6 +96,7 @@ export default defineConfig({
           items: [
             { label: 'Your transaction', slug: 'concepts/transactions' },
             { label: 'Commands and audit', slug: 'concepts/commands' },
+            { label: 'Events and the outbox', slug: 'concepts/events' },
             { label: 'Money', slug: 'concepts/money' },
             { label: 'Tenancy', slug: 'concepts/tenancy' },
             { label: 'Migrations and profiles', slug: 'concepts/migrations' },

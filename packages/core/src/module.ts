@@ -1,5 +1,5 @@
 import type { Clock } from './clock'
-import type { OperationDef } from './command'
+import type { EventHandler, OperationDef } from './command'
 import type { ResolvedErpConfig } from './config'
 import type { Provision, TokenMap } from './contracts'
 import type { Ctx } from './ctx'
@@ -132,7 +132,14 @@ export interface ModuleManifest<
   readonly migrations?: readonly MigrationStep[]
   readonly services: S
   readonly emits?: readonly string[]
+  /** Events this module consumes, from the outbox or through `on`. Each must be emitted by an installed module. */
   readonly listensTo?: readonly string[]
+  /**
+   * In-transaction handlers by event type, run right after the emitting
+   * command records its audit and outbox entries. Every key must also be
+   * in `listensTo`.
+   */
+  readonly on?: Readonly<Record<string, EventHandler>>
   readonly permissions?: readonly string[]
   readonly menu?: readonly MenuItem[]
 }
@@ -242,6 +249,15 @@ export function validateModules(modules: readonly ModuleManifest[]): void {
     }
   }
   for (const module of ordered) {
+    const listened = new Set(module.listensTo ?? [])
+    for (const event of Object.keys(module.on ?? {})) {
+      if (!listened.has(event)) {
+        throw invalid(`Module ${module.id} handles ${event} but does not list it in listensTo.`, {
+          module: module.id,
+          event,
+        })
+      }
+    }
     for (const event of module.listensTo ?? []) {
       if (!emitted.has(event)) {
         throw invalid(`Module ${module.id} listens to ${event}, which no installed module emits.`, {

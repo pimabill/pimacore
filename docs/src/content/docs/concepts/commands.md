@@ -34,7 +34,11 @@ await erp.ledger.verify(ctx)     // balanced journals, snapshots match the lines
 await erp.documents.verify(ctx)  // totals match lines, status matches amount paid
 await erp.payments.verify(ctx)   // allocations add up on both sides
 await erp.audit.verify(ctx)      // the trail is complete and untampered
+
+await erp.verify(ctx)            // all of the above: { valid, modules: { ledger: {...}, ... } }
 ```
+
+A pack joins `erp.verify()` by defining a query named `<module id>.verify` that returns `{ valid, ... }`.
 
 ## Context
 

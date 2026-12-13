@@ -14,6 +14,7 @@ const ORDER = [
   'start/quickstart',
   'concepts/transactions',
   'concepts/commands',
+  'concepts/events',
   'concepts/money',
   'concepts/tenancy',
   'concepts/migrations',
@@ -29,6 +30,9 @@ export const ESSENTIALS = [
   'Writes that can race take an `idempotencyKey`; reuse the same key when retrying.',
   'Errors are `ErpError` with a stable `code`, a `fix` hint and a `retryable` flag. Retry the whole host transaction only when `retryable` is true.',
   'Every call takes a `ctx` with actor, tenantId and permissions.',
+  'Every operation is a command or query listed by `erp.describe().operations` with a JSON Schema; run it by name with `erp.execute(name, ctx, input)`. Skip operations marked `internal`.',
+  'A document covered by an approval rule posts only after `documents.document.approve` (a different user than the submitter); otherwise posting fails with `APPROVAL_REQUIRED`.',
+  "`erp.verify(ctx)` runs every module's consistency check.",
 ]
 
 export async function guidePages() {

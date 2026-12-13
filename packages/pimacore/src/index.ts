@@ -47,10 +47,16 @@ export type * from '@pimacore/payments'
 export { payments } from '@pimacore/payments'
 export type * from '@pimacore/settings'
 export { settings } from '@pimacore/settings'
-export type { MigrationReport } from '@pimacore/storage'
+export type {
+  MigrationReport,
+  OutboxRelay,
+  OutboxRelayOptions,
+  OutboxRelayRun,
+} from '@pimacore/storage'
 export {
   createKysely,
   createOutboxPort,
+  createOutboxRelay,
   createSequencePort,
   engineForKind,
   kernelMigrations,

@@ -5,12 +5,12 @@
       {
         "id": "pimacore_outbox.create",
         "checksums": {
-          "postgres.full": "dffc7bc5ba2aeac69877de6aab19035f419341c21a9c71dca0ee3da0269f3c1f",
-          "postgres.guardless": "1fecda531fb09db54393b6930aec0f6ac87b0278c8684e5acc240382d3139cd2",
-          "mysql.full": "d843c19e443d1afff768fb565acbcae3da1dcbafc6508f32b2410532a40780bb",
-          "mysql.guardless": "e185bac9fe2073f2d0002ea38991a780a6b68c07de03ad98a4cbb7edf0b0c2f9",
-          "sqlite.full": "9c14910c7483de8116a268a6bef155f4468c55e31c502ce88d0d5891d6f5aef9",
-          "sqlite.guardless": "87bf7c40a3d165e3e4eb9c5fb55ec312934b6c954a53e7cb6b5d7037fec08eee"
+          "postgres.full": "e4438d5cc4c7d2240ee7a8e2b42d29f6226baba41ee4d955c7ea04cfbe3f2b9d",
+          "postgres.guardless": "8366fd31a2dca884ddead4670e33b883bb1cd61d73be4b61183d61fd00ea109b",
+          "mysql.full": "996958a2313f740399e3013025e073b63e28b6f6be0c1634d9a9053f9e42b325",
+          "mysql.guardless": "b1e631d94df42bfc3a8c5fa124e25a58ac9dcb60f4f024389f69760e8a52dafc",
+          "sqlite.full": "7b37651fde86d5f4400c5624b420e1a4cd2aeba789e263962ef26dc8fc606b14",
+          "sqlite.guardless": "cd056935ac9ccdcac8ce5cb0a34191aa4ba615ead2e67c2096a48b60096ffefc"
         }
       },
       {
@@ -22,6 +22,17 @@
           "mysql.guardless": "144e4a835ce402d51ae57c5794384318bac861a8f2753de597276e5ade0ec45c",
           "sqlite.full": "210353acd789d41fbcde3496fc5b5d25c988965f20765cf60573e400163a18a6",
           "sqlite.guardless": "210353acd789d41fbcde3496fc5b5d25c988965f20765cf60573e400163a18a6"
+        }
+      },
+      {
+        "id": "pimacore_outbox.index.ix_outbox_due",
+        "checksums": {
+          "postgres.full": "22e83b85e10a8567ca9c1d22e39c0d35b00f3295f3e72fa35e26f1574f06e31c",
+          "postgres.guardless": "22e83b85e10a8567ca9c1d22e39c0d35b00f3295f3e72fa35e26f1574f06e31c",
+          "mysql.full": "a26cf55067b5174241b874664bcb67b149f43b4d16986d0f94ebf3c9991df4c3",
+          "mysql.guardless": "a26cf55067b5174241b874664bcb67b149f43b4d16986d0f94ebf3c9991df4c3",
+          "sqlite.full": "22e83b85e10a8567ca9c1d22e39c0d35b00f3295f3e72fa35e26f1574f06e31c",
+          "sqlite.guardless": "22e83b85e10a8567ca9c1d22e39c0d35b00f3295f3e72fa35e26f1574f06e31c"
         }
       },
       {

@@ -1,0 +1,2837 @@
+{
+  "packages": {
+    "@pimacore/approvals": [
+      "approvalDecisionTable: object",
+      "approvalRequestTable: object",
+      "approvalRequired: object",
+      "approvalRuleTable: object",
+      "approvals: function",
+      "approvalsApi: object",
+      "approvalsCommands: object",
+      "approvalsQueries: object",
+      "approvalsTables: object",
+      "cancelApprovalRequest: object",
+      "cancelOwnedApprovalRequest: object",
+      "createApprovalRequest: object",
+      "createApprovalRule: object",
+      "createApprovalsService: function",
+      "decideApprovalRequest: object",
+      "decideOwnedApprovalRequest: object",
+      "findApprovalRequest: object",
+      "getApprovalRequest: object",
+      "listApprovalRequests: object",
+      "listApprovalRules: object",
+      "openOwnedApprovalRequest: object",
+      "ruleCovers: function"
+    ],
+    "@pimacore/audit": [
+      "anchorTrail: object",
+      "audit: function",
+      "auditCommands: object",
+      "auditQueries: object",
+      "auditTables: object",
+      "combineHashes: function",
+      "createAuditService: function",
+      "createAuditSink: function",
+      "diffChanges: function",
+      "entityTimeline: object",
+      "exportEvents: object",
+      "hashEvent: function",
+      "listPartitions: object",
+      "merkleRoot: function",
+      "normaliseForAudit: function",
+      "recomputeHash: function",
+      "recordEvent: object",
+      "stableStringify: function",
+      "verifyAudit: object",
+      "verifyTrail: function"
+    ],
+    "@pimacore/catalog": [
+      "catalog: function",
+      "catalogApi: object",
+      "catalogCommands: object",
+      "catalogQueries: object",
+      "catalogTables: object",
+      "createCatalogService: function",
+      "createItem: object",
+      "getItem: object",
+      "listItems: object",
+      "updateItem: object"
+    ],
+    "@pimacore/core": [
+      "CurrencyRegistry: function",
+      "DEFAULT_TENANT: string",
+      "ErpError: function",
+      "FixedClock: function",
+      "ID_LENGTH: number",
+      "MAX_EVENT_DEPTH: number",
+      "Money: function",
+      "SERIES_PATTERN: object",
+      "UNKNOWN_DIALECT_FIX: string",
+      "abortsTransactionOnError: function",
+      "assertIsoDate: function",
+      "assertPermission: function",
+      "auditSinkToken: object",
+      "createErp: function",
+      "ctx: function",
+      "defaultCurrencies: object",
+      "defineCommand: function",
+      "defineConfig: function",
+      "defineModule: function",
+      "defineQuery: function",
+      "divideRound: function",
+      "idTime: function",
+      "invalidInput: function",
+      "isErpError: function",
+      "isId: function",
+      "knownErrorCodes: object",
+      "newId: function",
+      "normaliseCurrencyCode: function",
+      "notImplemented: function",
+      "optionalDep: function",
+      "permissionRegistry: function",
+      "provide: function",
+      "runOperation: function",
+      "s: object",
+      "scopedDb: function",
+      "singleTenant: function",
+      "sortModules: function",
+      "sum: function",
+      "systemActor: object",
+      "systemClock: object",
+      "token: function",
+      "useDeps: function",
+      "validateModules: function",
+      "withSavepoint: function"
+    ],
+    "@pimacore/documents": [
+      "APPROVE_COMMAND: string",
+      "DOCUMENT_STATUSES: object",
+      "DOCUMENT_TYPES: object",
+      "POSTABLE_TYPES: object",
+      "TRANSITIONS: object",
+      "applyAllocation: object",
+      "approveDocument: object",
+      "canTransition: function",
+      "createDocument: object",
+      "createDocumentsService: function",
+      "createPostingRule: object",
+      "createTaxCode: object",
+      "documentIdempotencyTable: object",
+      "documentLineTable: object",
+      "documentLinkTable: object",
+      "documentTable: object",
+      "documents: function",
+      "documentsApi: object",
+      "documentsCommands: object",
+      "documentsQueries: object",
+      "documentsTables: object",
+      "getDocument: object",
+      "issueDocument: object",
+      "listDocuments: object",
+      "listPostingRules: object",
+      "listTaxCodes: object",
+      "paidAmounts: object",
+      "postDocument: object",
+      "postingRuleLegTable: object",
+      "postingRuleSetTable: object",
+      "submitDocument: object",
+      "taxCodeTable: object",
+      "verifyDocuments: object",
+      "voidDocument: object"
+    ],
+    "@pimacore/fields": [
+      "FIELD_KEY_PATTERN: object",
+      "FIELD_TYPES: object",
+      "assertFieldableEntityType: function",
+      "createFieldsService: function",
+      "defineField: object",
+      "fields: function",
+      "fieldsCommands: object",
+      "fieldsQueries: object",
+      "fieldsTables: object",
+      "getFieldValues: object",
+      "listFieldDefinitions: object",
+      "normaliseFieldValue: function",
+      "setFieldValues: object"
+    ],
+    "@pimacore/ledger": [
+      "ACCOUNT_TYPES: object",
+      "CURRENCY_SEED: object",
+      "assertBalanced: function",
+      "balanceAsOf: object",
+      "balanceByCurrency: function",
+      "buildLinesFromRules: function",
+      "closePeriod: object",
+      "createAccount: object",
+      "createLedgerService: function",
+      "createPeriod: object",
+      "currencySeedMigrations: function",
+      "currencySeedSql: function",
+      "getAccount: object",
+      "getJournal: object",
+      "getJournalLines: object",
+      "journalRequestHash: function",
+      "ledger: function",
+      "ledgerApi: object",
+      "ledgerCommands: object",
+      "ledgerQueries: object",
+      "ledgerTables: object",
+      "listAccounts: object",
+      "listPeriods: object",
+      "lockPeriodFor: object",
+      "postJournal: object",
+      "rebuildSnapshots: object",
+      "reopenPeriod: object",
+      "reverseJournal: object",
+      "trialBalance: object",
+      "verifyLedger: object"
+    ],
+    "@pimacore/parties": [
+      "PARTY_KINDS: object",
+      "PARTY_ROLES: object",
+      "addPartyAddress: object",
+      "addPartyContact: object",
+      "addPartyRole: object",
+      "createPartiesService: function",
+      "createParty: object",
+      "getParty: object",
+      "listParties: object",
+      "parties: function",
+      "partiesApi: object",
+      "partiesCommands: object",
+      "partiesQueries: object",
+      "partiesTables: object",
+      "updateParty: object"
+    ],
+    "@pimacore/payments": [
+      "PAYMENT_DIRECTIONS: object",
+      "PAYMENT_METHODS: object",
+      "PAYMENT_STATUSES: object",
+      "allocatePayment: object",
+      "getPayment: object",
+      "listAllocations: object",
+      "listPayments: object",
+      "paymentAllocationTable: object",
+      "paymentDeps: object",
+      "paymentOperations: function",
+      "paymentTable: object",
+      "payments: function",
+      "paymentsQueries: object",
+      "paymentsTables: object",
+      "unallocatePayment: object",
+      "verifyPayments: object"
+    ],
+    "pimacore": [
+      "CurrencyRegistry: function",
+      "DEFAULT_TENANT: string",
+      "ErpError: function",
+      "FixedClock: function",
+      "ID_LENGTH: number",
+      "MAX_EVENT_DEPTH: number",
+      "Money: function",
+      "SERIES_PATTERN: object",
+      "UNKNOWN_DIALECT_FIX: string",
+      "abortsTransactionOnError: function",
+      "approvals: function",
+      "assertIsoDate: function",
+      "assertPermission: function",
+      "audit: function",
+      "auditSinkToken: object",
+      "catalog: function",
+      "createErp: function",
+      "createKysely: function",
+      "createOutboxPort: function",
+      "createOutboxRelay: function",
+      "createSequencePort: function",
+      "ctx: function",
+      "defaultCurrencies: object",
+      "defineCommand: function",
+      "defineConfig: function",
+      "defineModule: function",
+      "defineQuery: function",
+      "divideRound: function",
+      "documents: function",
+      "engineForKind: function",
+      "fields: function",
+      "idTime: function",
+      "invalidInput: function",
+      "isErpError: function",
+      "isId: function",
+      "kernelMigrations: function",
+      "knownErrorCodes: object",
+      "ledger: function",
+      "migrationsFromModules: function",
+      "mysqlExecutor: function",
+      "newId: function",
+      "nodeSqliteExecutor: function",
+      "normaliseCurrencyCode: function",
+      "notImplemented: function",
+      "optionalDep: function",
+      "outboxMigrations: function",
+      "parties: function",
+      "payments: function",
+      "permissionRegistry: function",
+      "pgExecutor: function",
+      "provide: function",
+      "rollbackMigrations: function",
+      "runMigrations: function",
+      "runOperation: function",
+      "s: object",
+      "scopedDb: function",
+      "settings: function",
+      "singleTenant: function",
+      "sortModules: function",
+      "sqliteExecutor: function",
+      "sum: function",
+      "systemActor: object",
+      "systemClock: object",
+      "token: function",
+      "useDeps: function",
+      "validateModules: function",
+      "withSavepoint: function"
+    ],
+    "@pimacore/settings": [
+      "createSettingsService: function",
+      "getSetting: object",
+      "listSettings: object",
+      "nextNumber: object",
+      "seriesSequence: function",
+      "setSetting: object",
+      "settings: function",
+      "settingsApi: object",
+      "settingsCommands: object",
+      "settingsQueries: object",
+      "settingsTables: object"
+    ],
+    "@pimacore/storage": [
+      "ColumnBuilder: function",
+      "ExecutorDriver: function",
+      "Kysely: function",
+      "MIGRATIONS_TABLE: object",
+      "capabilitiesFor: function",
+      "col: object",
+      "columnTypeSql: function",
+      "compileOnlyKysely: function",
+      "createIndexSql: function",
+      "createKysely: function",
+      "createOutboxPort: function",
+      "createOutboxRelay: function",
+      "createSequencePort: function",
+      "createTableSql: function",
+      "dialectKindOf: function",
+      "dialects: object",
+      "dropIndexSql: function",
+      "dropTableSql: function",
+      "engineForKind: function",
+      "exclusiveLock: function",
+      "executorDialect: function",
+      "insertToleratingUnique: function",
+      "isAlreadyExistsError: function",
+      "isUniqueViolation: function",
+      "kernelMigrations: function",
+      "kyselyFor: function",
+      "mariadb: object",
+      "migrationsFromModules: function",
+      "mysql: object",
+      "mysqlExecutor: function",
+      "nodeSqliteExecutor: function",
+      "outboxMigrations: function",
+      "outboxTable: object",
+      "pgExecutor: function",
+      "postgres: object",
+      "rollbackMigrations: function",
+      "runMigrations: function",
+      "scopedTable: function",
+      "sequenceTable: object",
+      "shareLock: function",
+      "sql: function",
+      "sqlite: object",
+      "sqliteExecutor: function",
+      "stepChecksum: function",
+      "stepSql: function",
+      "table: function",
+      "tableMigrations: function",
+      "toBigIntValue: function",
+      "toBoolValue: function",
+      "toIsoString: function",
+      "toNullableBigInt: function",
+      "toNullableBool: function",
+      "toNullableIso: function",
+      "toNullableString: function"
+    ],
+    "@pimacore/testing": ["parseVector: function", "readVectors: function", "runVector: function"]
+  },
+  "operations": [
+    {
+      "name": "approvals.request.cancel",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.request",
+      "description": "Withdraw a pending request. A request that is no longer pending is left as it is.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["requestId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.cancel_owned",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.request",
+      "description": "Withdraw a pending request on behalf of the module that owns it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["requestId", "reason"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "approvals.request.create",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.request",
+      "description": "Ask for approval of an entity, optionally for an amount. Below the rule threshold it is approved at once; otherwise it waits for decisions.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["entityType", "entityId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.decide",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.decide",
+      "description": "Approve or reject a pending request. The requester cannot decide; each approver decides once; one rejection rejects. Requests owned by another module are decided through that module.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["approve", "reject"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["requestId", "decision"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.decide_owned",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.decide",
+      "description": "Decide a request on behalf of the module that owns it, inside that module’s command.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["approve", "reject"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["requestId", "decision"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "approvals.request.find",
+      "kind": "query",
+      "module": "approvals",
+      "permission": "approvals.read",
+      "description": "The latest approval request for an entity, or null when it has none.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["entityType", "entityId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.get",
+      "kind": "query",
+      "module": "approvals",
+      "permission": "approvals.read",
+      "description": "One approval request with its decisions.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["requestId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.list",
+      "kind": "query",
+      "module": "approvals",
+      "permission": "approvals.read",
+      "description": "Approval requests, newest first, optionally filtered by status and entity type.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "cancelled"]
+          },
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.request.open",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.request",
+      "description": "Open a request that the owning module decides through its own command (decideVia), so the entity is locked and moved in the same step.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          },
+          "decideVia": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": ["entityType", "entityId", "decideVia"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "approvals.rule.applies",
+      "kind": "query",
+      "module": "approvals",
+      "permission": "approvals.read",
+      "description": "Whether the rule in force asks for approval of an amount: true at or above the threshold, for a rule without one, or for an amount in another currency.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["entityType"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.rule.create",
+      "kind": "command",
+      "module": "approvals",
+      "permission": "approvals.rules",
+      "description": "Set the approval rule for an entity type: the threshold at or above which approval is needed, how many approvers, and which roles may decide. The newest rule for a type is the one in force.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d+$",
+                    "description": "Signed minor units"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                  }
+                },
+                "required": ["amount", "currency"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approverCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "maxItems": 20
+          }
+        },
+        "required": ["entityType", "approverCount", "roles"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approvals.rule.list",
+      "kind": "query",
+      "module": "approvals",
+      "permission": "approvals.read",
+      "description": "Approval rules, newest first per entity type; the first for each type is in force.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit.anchor",
+      "kind": "command",
+      "module": "audit",
+      "permission": "audit.verify",
+      "description": "Store the Merkle root of every event since the last anchor, so later tampering is detectable.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "upToSeq": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "selfAudited": "writes only an anchor row, which audit.verify checks against the events"
+    },
+    {
+      "name": "audit.event.record",
+      "kind": "command",
+      "module": "audit",
+      "permission": "audit.write",
+      "description": "Record an audit event for one of the host application's own entities, on the same hashed trail.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"
+          },
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "changes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "from": {},
+                "to": {}
+              },
+              "required": ["from", "to"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["action", "entityType", "entityId", "changes"],
+        "additionalProperties": false
+      },
+      "selfAudited": "writes the audit event itself, through the same sink the kernel uses"
+    },
+    {
+      "name": "audit.export",
+      "kind": "query",
+      "module": "audit",
+      "permission": "audit.export",
+      "description": "The tenant's audit events in sequence order, optionally limited to a range.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "description": "Inclusive sequence range."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit.partitions",
+      "kind": "query",
+      "module": "audit",
+      "permission": "audit.read",
+      "description": "Event counts per month, for retention and archiving.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit.timeline",
+      "kind": "query",
+      "module": "audit",
+      "permission": "audit.read",
+      "description": "One entity's audit events, oldest first.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["entityType", "entityId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit.verify",
+      "kind": "query",
+      "module": "audit",
+      "permission": "audit.verify",
+      "description": "Check the trail for gaps, altered events, broken chain links and anchor mismatches.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "to": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": ["from", "to"],
+            "additionalProperties": false,
+            "description": "Inclusive sequence range."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.create",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Create a product or service with a code, unit, price and optional tax code.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "unitPrice": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          },
+          "taxCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": ["code", "name", "unit", "unitPrice"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.get",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "Read one item.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.list",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "List items by code. Inactive items are included unless activeOnly is set.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "activeOnly": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.update",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Change an item's name, unit, price, tax code or active flag. Omitted fields are kept; the code never changes.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "unitPrice": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          },
+          "taxCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.allocation.apply",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.write",
+      "description": "Settle (positive delta) or release (negative delta) part of a posted document for a payment allocation, and return the account the allocation clears.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "delta": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["documentId", "delta"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "documents.document.approve",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.approve",
+      "description": "Approve or reject a document pending approval. The submitter cannot decide, each approver decides once, and the rule sets how many approvals it needs. Rejection returns it to draft.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["approve", "reject"]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": ["documentId", "decision"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.create",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.write",
+      "description": "Create a draft document of any type. Lines are priced in the document currency; tax comes from each line’s tax code. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["quote", "order", "invoice", "bill", "credit_note", "receipt"]
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "series": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "itemId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unitPrice": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                },
+                "taxCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["description", "quantity", "unitPrice"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": ["type", "partyId", "currency", "idempotencyKey", "lines"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.get",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "One document with its lines, totals, amount paid and metadata.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.issue",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.post",
+      "description": "Create and post a document in one step (an invoice unless type says otherwise). When the approval rule covers its total it is submitted for approval instead, and posts once approved. Needs documents.write as well.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["invoice", "bill", "credit_note", "receipt"]
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "series": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "itemId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unitPrice": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                },
+                "taxCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["description", "quantity", "unitPrice"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": ["partyId", "currency", "idempotencyKey", "lines"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.list",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Documents, newest first, optionally filtered by type, status and party.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["quote", "order", "invoice", "bill", "credit_note", "receipt"]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending_approval",
+              "approved",
+              "posted",
+              "partially_paid",
+              "paid",
+              "void"
+            ]
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.paid",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Amount paid per document, in minor units, for reconciliation by payments.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": ["documentIds"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "documents.document.post",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.post",
+      "description": "Post a draft or approved document to the ledger with its posting rule. A draft the approval rule covers must be approved first (APPROVAL_REQUIRED).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.submit",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.submit",
+      "description": "Submit a draft for approval. Below the rule threshold it is approved at once; otherwise it waits for documents.document.approve.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.void",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.void",
+      "description": "Void a document. A posted one has its journal reversed (on reversalDate, default its own date); a pending approval request is cancelled. Documents with allocated payments must be unallocated first.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "reversalDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["documentId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.posting_rule.create",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.write",
+      "description": "Add a version of the posting rule that maps a document type (optionally for one tax code) to ledger accounts by role. Documents post with the latest version.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "enum": ["invoice", "bill", "credit_note", "receipt"]
+          },
+          "taxCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": ["debit", "credit"]
+                }
+              },
+              "required": ["role", "accountId", "direction"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": ["documentType", "legs"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.posting_rule.list",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Posting rule versions with their legs, newest version first per type and tax code.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentType": {
+            "type": "string",
+            "enum": ["invoice", "bill", "credit_note", "receipt"]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.tax_code.create",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.write",
+      "description": "Create a tax code with a rate in basis points (1800 is 18%).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "rateBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": ["code", "name", "rateBps"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.tax_code.list",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Tax codes, by code.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.verify",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Check every document: totals equal the sum of its lines, status agrees with the amount paid, posted documents have a number and a journal, unposted ones have no journal.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fields.definition.create",
+      "kind": "command",
+      "module": "fields",
+      "permission": "fields.define",
+      "description": "Define a typed custom field on a record type for this tenant.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record type, e.g. party."
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "type": {
+            "type": "string",
+            "enum": ["text", "longtext", "number", "boolean", "date", "enum", "party"]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxLength": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 18
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["entityType", "key", "label", "type"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fields.definition.list",
+      "kind": "query",
+      "module": "fields",
+      "permission": "fields.read",
+      "description": "The custom fields defined on a record type, in display order.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record type, e.g. party."
+          }
+        },
+        "required": ["entityType"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fields.values.get",
+      "kind": "query",
+      "module": "fields",
+      "permission": "fields.read",
+      "description": "One record's custom field values, keyed by field.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record type, e.g. party."
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["entityType", "entityId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fields.values.set",
+      "kind": "command",
+      "module": "fields",
+      "permission": "fields.write",
+      "description": "Set custom field values on one record. Only declared fields are accepted; null clears a value.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record type, e.g. party."
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": ["entityType", "entityId", "values"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.account.create",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.account.write",
+      "description": "Create an account in the chart of accounts.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "type": {
+            "type": "string",
+            "enum": ["asset", "liability", "equity", "income", "expense"]
+          },
+          "normalBalance": {
+            "type": "string",
+            "enum": ["debit", "credit"]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balanceMode": {
+            "type": "string",
+            "enum": ["derived", "locked"]
+          }
+        },
+        "required": ["code", "name", "type", "normalBalance"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.account.get",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Read one account.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["accountId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.account.list",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "List the chart of accounts, ordered by code.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.balance.get",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "An account's signed balance in minor units at the end of a date. Multi-currency accounts need the currency.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          }
+        },
+        "required": ["accountId", "asOf"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.journal.get",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Read a journal header.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["journalId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.journal.lines",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Read a journal's lines.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["journalId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.journal.post",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.post",
+      "description": "Post a balanced journal into the open period covering its date, from lines or a versioned posting rule.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "amount": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false,
+                  "description": "Signed: a debit is positive, a credit negative."
+                },
+                "memo": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "required": ["accountId", "amount"],
+              "additionalProperties": false
+            },
+            "minItems": 2
+          },
+          "rule": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "accountId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    "direction": {
+                      "type": "string",
+                      "enum": ["debit", "credit"]
+                    },
+                    "amount": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?\\d+$",
+                          "description": "Signed minor units"
+                        },
+                        "currency": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        }
+                      },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "A magnitude; direction decides the sign."
+                    }
+                  },
+                  "required": ["accountId", "direction", "amount"],
+                  "additionalProperties": false
+                },
+                "minItems": 2
+              }
+            },
+            "required": ["id", "version", "lines"],
+            "additionalProperties": false
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "required": ["type", "id"],
+            "additionalProperties": false
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "Reusing a key with the same payload replays the original result."
+          },
+          "series": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "memo": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        },
+        "required": ["occurredOn", "currency", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.journal.reverse",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.reverse",
+      "description": "Reverse a posted journal with an equal and opposite journal. A journal can be reversed once.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "Reusing a key with the same payload replays the original result."
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["journalId", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.period.close",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.period.close",
+      "description": "Close a period: nothing more can post into it, and its closing balances are snapshotted.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["periodId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.period.create",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.period.write",
+      "description": "Open an accounting period. Periods may not overlap.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["startsOn", "endsOn"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.period.list",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "List accounting periods, oldest first.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.period.lock_for",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.post",
+      "description": "Share-lock the open period covering a date, so a module that posts later in its command takes the period lock first, as the lock order requires.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["occurredOn"],
+        "additionalProperties": false
+      },
+      "internal": true
+    },
+    {
+      "name": "ledger.period.reopen",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.period.reopen",
+      "description": "Reopen the most recently closed period so corrections can post into it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "periodId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["periodId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.snapshots.rebuild",
+      "kind": "command",
+      "module": "ledger",
+      "permission": "ledger.period.write",
+      "description": "Recompute every closed period's balance snapshots from journal lines.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.trial_balance.get",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Every non-zero account balance at the end of a date, split into debit and credit.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["asOf"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.verify",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Recompute derived state from source rows: every journal balances and every snapshot matches its lines.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.address.add",
+      "kind": "command",
+      "module": "parties",
+      "permission": "parties.write",
+      "description": "Add a billing, shipping or other address to a party.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["billing", "shipping", "other"]
+          },
+          "line1": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "line2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "postalCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "country": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          }
+        },
+        "required": ["partyId", "kind", "line1", "city", "country"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.contact.add",
+      "kind": "command",
+      "module": "parties",
+      "permission": "parties.write",
+      "description": "Add an email, phone or other contact to a party.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["email", "phone", "other"]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["partyId", "kind", "value"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.party.create",
+      "kind": "command",
+      "module": "parties",
+      "permission": "parties.write",
+      "description": "Create a person or organisation with one or more roles.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["person", "organisation"]
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "legalName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taxId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["customer", "supplier", "employee", "other"]
+            }
+          }
+        },
+        "required": ["kind", "displayName", "roles"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.party.get",
+      "kind": "query",
+      "module": "parties",
+      "permission": "parties.read",
+      "description": "Read a party with its roles, addresses and contacts.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["partyId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.party.list",
+      "kind": "query",
+      "module": "parties",
+      "permission": "parties.read",
+      "description": "List parties by display name, optionally only those with a role.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["customer", "supplier", "employee", "other"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.party.update",
+      "kind": "command",
+      "module": "parties",
+      "permission": "parties.write",
+      "description": "Change a party's display name, legal name or tax id. Omitted fields are kept.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "legalName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taxId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["partyId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parties.role.add",
+      "kind": "command",
+      "module": "parties",
+      "permission": "parties.write",
+      "description": "Give a party another role, e.g. make a customer a supplier too.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "role": {
+            "type": "string",
+            "enum": ["customer", "supplier", "employee", "other"]
+          }
+        },
+        "required": ["partyId", "role"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.allocation.list",
+      "kind": "query",
+      "module": "payments",
+      "permission": "payments.read",
+      "description": "The live allocations of a payment, oldest first.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["paymentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.payment.allocate",
+      "kind": "command",
+      "module": "payments",
+      "permission": "payments.allocate",
+      "description": "Allocate part or all of a payment to posted documents of the same party. Each allocation moves the amount from suspense to the document’s receivable or payable; the rest stays unallocated.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "documentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "amount": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["documentId", "amount"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          }
+        },
+        "required": ["paymentId", "allocations"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.payment.get",
+      "kind": "query",
+      "module": "payments",
+      "permission": "payments.read",
+      "description": "One payment with its allocated and unallocated amounts.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["paymentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.payment.list",
+      "kind": "query",
+      "module": "payments",
+      "permission": "payments.read",
+      "description": "Payments, newest first, optionally filtered by party and status.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "status": {
+            "type": "string",
+            "enum": ["recorded", "partially_allocated", "allocated"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.payment.record",
+      "kind": "command",
+      "module": "payments",
+      "permission": "payments.write",
+      "description": "Record money received (in) or paid (out). It posts to the settlement account against suspense until allocated to documents. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["in", "out"]
+          },
+          "amount": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+$",
+                "description": "Signed minor units"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": ["amount", "currency"],
+            "additionalProperties": false
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "method": {
+            "type": "string",
+            "enum": ["cash", "bank", "mobile_money", "card", "other"]
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "suspenseAccountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["partyId", "direction", "amount", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.payment.unallocate",
+      "kind": "command",
+      "module": "payments",
+      "permission": "payments.allocate",
+      "description": "Release every allocation of a payment against one document: the allocation journals are reversed and the document’s paid amount drops back.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "paymentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["paymentId", "documentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "payments.verify",
+      "kind": "query",
+      "module": "payments",
+      "permission": "payments.read",
+      "description": "Check every payment: its allocated amount equals the sum of its allocations and its status agrees; and each document’s paid amount equals what payments allocated to it.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "settings.get",
+      "kind": "query",
+      "module": "settings",
+      "permission": "settings.read",
+      "description": "Read the JSON value stored under a key, or null.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "settings.list",
+      "kind": "query",
+      "module": "settings",
+      "permission": "settings.read",
+      "description": "Every setting for this tenant, keyed by name.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "settings.series.next",
+      "kind": "command",
+      "module": "settings",
+      "permission": "settings.write",
+      "description": "Draw the next number from a named series. Numbers are gapless: a rolled-back transaction returns its number.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "series": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": ["series"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "settings.set",
+      "kind": "command",
+      "module": "settings",
+      "permission": "settings.write",
+      "description": "Store a JSON value under a key for this tenant.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "value": {}
+        },
+        "required": ["key", "value"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

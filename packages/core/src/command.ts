@@ -101,19 +101,123 @@ export interface RunOptions {
 }
 
 /**
- * The kernel pipeline. `registered` holds every operation an installed
- * module declared, so an operation missing from its manifest (and therefore
- * from `describe()`) cannot run.
+ * Reacts to a domain event inside the transaction of the command that
+ * emitted it. It gets its own audit and emit, under the same rule as a
+ * command: it must record an audit entry or call `cx.unchanged(reason)`.
+ * Throwing aborts the emitting command. For work that may run later or
+ * outside the database, consume the outbox instead.
+ */
+export type EventHandler = (cx: CommandContext, event: OutboxAppendInput) => Promise<void>
+
+/** What the kernel pipeline needs from the installed modules. */
+export interface Pipeline {
+  /** Every operation an installed module declared. */
+  readonly registered: ReadonlySet<OperationDef>
+  /** In-transaction event handlers by event type, in module install order. */
+  readonly handlers: ReadonlyMap<
+    string,
+    readonly { readonly module: string; readonly handle: EventHandler }[]
+  >
+}
+
+/** How deep handlers may trigger further handlers before the chain is refused as a loop. */
+export const MAX_EVENT_DEPTH = 8
+
+interface Collector {
+  readonly cx: CommandContext
+  readonly audits: AuditAppendInput[]
+  readonly events: OutboxAppendInput[]
+  /** Enforce the audit-or-unchanged rule for what `label` recorded. */
+  check(label: string, selfAudited?: string): void
+}
+
+function collector(ctx: Ctx, runtime: ModuleRuntime): Collector {
+  const audits: AuditAppendInput[] = []
+  const events: OutboxAppendInput[] = []
+  let unchangedReason: string | undefined
+  return {
+    audits,
+    events,
+    cx: {
+      ctx,
+      runtime,
+      audit: (entry) => {
+        audits.push(entry)
+      },
+      emit: (event) => {
+        events.push(event)
+      },
+      unchanged: (reason) => {
+        unchangedReason = reason
+      },
+    },
+    check(label, selfAudited) {
+      if (unchangedReason !== undefined && (audits.length > 0 || events.length > 0)) {
+        throw new ErpError({
+          code: knownErrorCodes.MODULE_INVALID,
+          message: `${label} declared itself unchanged (${unchangedReason}) but recorded audit or events.`,
+          fix: 'Call cx.unchanged only on paths that write nothing.',
+          details: { operation: label },
+        })
+      }
+      if (audits.length === 0 && unchangedReason === undefined && selfAudited === undefined) {
+        throw new ErpError({
+          code: knownErrorCodes.MODULE_INVALID,
+          message: `${label} completed without recording an audit entry.`,
+          fix: 'Call cx.audit(...) for the change it makes, or cx.unchanged(reason) on a path that writes nothing.',
+          details: { operation: label },
+        })
+      }
+    },
+  }
+}
+
+/**
+ * Write what a command or handler recorded: audit entries, then outbox
+ * events, then run the handlers listening to those events, whose own
+ * records are flushed the same way.
+ */
+async function flush(
+  runtime: ModuleRuntime,
+  pipeline: Pipeline,
+  ctx: Ctx,
+  recorded: Pick<Collector, 'audits' | 'events'>,
+  depth: number,
+): Promise<void> {
+  for (const entry of recorded.audits) await runtime.audit(ctx, entry)
+  for (const event of recorded.events) await runtime.outbox(ctx, event)
+  for (const event of recorded.events) {
+    for (const handler of pipeline.handlers.get(event.type) ?? []) {
+      if (depth >= MAX_EVENT_DEPTH) {
+        throw new ErpError({
+          code: knownErrorCodes.MODULE_INVALID,
+          message: `Event handlers nested more than ${MAX_EVENT_DEPTH} deep at ${event.type} (${handler.module}).`,
+          fix: 'Break the cycle: a handler is emitting an event that leads back to itself.',
+          details: { event: event.type, module: handler.module },
+        })
+      }
+      const sub = collector(ctx, runtime)
+      await handler.handle(sub.cx, event)
+      sub.check(`The ${handler.module} handler for ${event.type}`)
+      await flush(runtime, pipeline, ctx, sub, depth + 1)
+    }
+  }
+}
+
+/**
+ * The kernel pipeline. `pipeline.registered` holds every operation an
+ * installed module declared, so an operation missing from its manifest
+ * (and therefore from `describe()`) cannot run.
  */
 export async function runOperation<I, O>(
   runtime: ModuleRuntime,
-  registered: ReadonlySet<OperationDef>,
+  pipeline: Pipeline,
   def: OperationDef<I, O>,
   ctx: Ctx,
   rawInput: unknown,
   options: RunOptions,
 ): Promise<O> {
-  if (!registered.has(def as OperationDef)) {
+  if (!pipeline.registered.has(def as OperationDef)) {
     throw new ErpError({
       code: knownErrorCodes.MODULE_INVALID,
       message: `Operation ${def.name} is not declared by any installed module.`,
@@ -138,43 +242,10 @@ export async function runOperation<I, O>(
 
   const { executor } = await runtime.resolveDb(ctx)
   return withSavepoint(executor, async () => {
-    const audits: AuditAppendInput[] = []
-    const events: OutboxAppendInput[] = []
-    let unchangedReason: string | undefined
-    const result = await def.handler(
-      {
-        ctx,
-        runtime,
-        audit: (entry) => {
-          audits.push(entry)
-        },
-        emit: (event) => {
-          events.push(event)
-        },
-        unchanged: (reason) => {
-          unchangedReason = reason
-        },
-      },
-      input,
-    )
-    if (unchangedReason !== undefined && (audits.length > 0 || events.length > 0)) {
-      throw new ErpError({
-        code: knownErrorCodes.MODULE_INVALID,
-        message: `Command ${def.name} declared itself unchanged (${unchangedReason}) but recorded audit or events.`,
-        fix: 'Call cx.unchanged only on paths that write nothing.',
-        details: { operation: def.name },
-      })
-    }
-    if (audits.length === 0 && unchangedReason === undefined && def.selfAudited === undefined) {
-      throw new ErpError({
-        code: knownErrorCodes.MODULE_INVALID,
-        message: `Command ${def.name} completed without recording an audit entry.`,
-        fix: 'Call cx.audit(...) for the change the command makes, or cx.unchanged(reason) on a path that writes nothing.',
-        details: { operation: def.name },
-      })
-    }
-    for (const entry of audits) await runtime.audit(ctx, entry)
-    for (const event of events) await runtime.outbox(ctx, event)
+    const recorded = collector(ctx, runtime)
+    const result = await def.handler(recorded.cx, input)
+    recorded.check(`Command ${def.name}`, def.selfAudited)
+    await flush(runtime, pipeline, ctx, recorded, 0)
     return result
   })
 }

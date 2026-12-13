@@ -32,7 +32,7 @@ PIMACORE_TEST_MYSQL_URL=mysql://root:pass@localhost:3306/db pnpm test
 1. Branch from `main`.
 2. Keep the layering: `core` ← `storage` ← modules ← surfaces. Modules call each other only through a declared internal API (`deps` / `provides`) or an event, never by importing another module's internals.
 3. Add a test that fails before the change. A bug fix starts with a regression vector.
-4. Update the docs (`docs/src/content/docs`, preview with `pnpm docs:dev`) and the module manifest if the public API changed.
+4. Update the docs (`docs/src/content/docs`, preview with `pnpm docs:dev`) and the module manifest if the public API changed, and record the new surface with `pnpm api:report`.
 5. Never edit a released migration step; add a new one, then record it with `pnpm migrations:lock`. The test suite fails if a recorded step changes.
 6. Add a changeset for every published package that changed:
 
@@ -40,7 +40,7 @@ PIMACORE_TEST_MYSQL_URL=mysql://root:pass@localhost:3306/db pnpm test
    pnpm changeset
    ```
 
-7. Run the full gate: `pnpm typecheck && pnpm test && pnpm build && pnpm lint`.
+7. Run the full gate: `pnpm typecheck && pnpm test && pnpm build && pnpm lint && pnpm migrations:check && pnpm api:check && pnpm check:packages`.
 8. Sign off your commits (DCO, below) and open the PR.
 
 ## Definition of done

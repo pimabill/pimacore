@@ -19,6 +19,9 @@ updates:
       # TypeScript majors need a full typecheck pass, not an auto-merge.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Types track the oldest supported Node (22), so newer APIs fail typecheck.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

@@ -22,12 +22,16 @@ const packages = [
   'pimacore',
 ] as const
 
-const alias = Object.fromEntries(
-  packages.map((name) => [
-    `@pimacore/${name}`,
-    path.resolve(here, `packages/${name}/src/index.ts`),
-  ]),
-)
+const alias = {
+  ...Object.fromEntries(
+    packages.map((name) => [
+      `@pimacore/${name}`,
+      path.resolve(here, `packages/${name}/src/index.ts`),
+    ]),
+  ),
+  // The umbrella package, as integrations import it.
+  pimacore: path.resolve(here, 'packages/pimacore/src/index.ts'),
+}
 
 export default defineConfig({
   resolve: { alias },

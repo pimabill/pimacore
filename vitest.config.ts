@@ -34,6 +34,8 @@ const alias = {
   ),
   // The registry's components import each other the way an app's do.
   '@/': `${path.resolve(here, 'registry/src')}/`,
+  // happy-dom for tests that also run server code (see the file).
+  'vitest-environment-happy-dom-server': path.resolve(here, 'registry/test/happy-dom-server.ts'),
   // The umbrella package, as integrations import it.
   pimacore: path.resolve(here, 'packages/pimacore/src/index.ts'),
 }

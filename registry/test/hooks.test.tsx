@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment happy-dom-server
 import { audit } from '@pimacore/audit'
 import { createClient } from '@pimacore/client'
 import { type Ctx, systemActor } from '@pimacore/core'

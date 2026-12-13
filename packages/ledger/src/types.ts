@@ -175,3 +175,69 @@ export interface LedgerVerifyResult {
   readonly snapshotsChecked: number
   readonly issues: readonly LedgerIssue[]
 }
+
+/** One account on a financial report. */
+export interface ReportLine {
+  readonly accountId: string
+  readonly code: string
+  readonly name: string
+  /** For building a tree: the account's parent, if any. */
+  readonly parentId: string | null
+  /**
+   * Minor units as a string, in the section's natural sign: income,
+   * liabilities and equity are positive when in credit, assets and expenses
+   * when in debit. A contra account (refunds under income) shows negative.
+   */
+  readonly amount: string
+}
+
+export interface ReportSection {
+  readonly type: AccountType
+  /** Accounts with a non-zero amount, sorted by code. */
+  readonly lines: readonly ReportLine[]
+  /** Sum of `lines`, minor units as a string. */
+  readonly total: string
+}
+
+export interface ProfitAndLossInput {
+  /** First day, `YYYY-MM-DD`, inclusive. */
+  readonly from: string
+  /** Last day, `YYYY-MM-DD`, inclusive. */
+  readonly to: string
+  readonly currency: string
+}
+
+/** Income and expenses over a date range, in one currency. */
+export interface ProfitAndLoss {
+  readonly currency: string
+  readonly from: string
+  readonly to: string
+  readonly income: ReportSection
+  readonly expenses: ReportSection
+  /** `income.total - expenses.total`: positive is a profit. */
+  readonly netIncome: string
+}
+
+export interface BalanceSheetInput {
+  /** `YYYY-MM-DD`, inclusive. */
+  readonly asOf: string
+  readonly currency: string
+}
+
+/** Assets, liabilities and equity at the end of a date, in one currency. */
+export interface BalanceSheet {
+  readonly currency: string
+  readonly asOf: string
+  readonly assets: ReportSection
+  readonly liabilities: ReportSection
+  readonly equity: ReportSection
+  /**
+   * Income less expenses not yet closed to an equity account: everything
+   * posted to income and expense accounts up to `asOf`.
+   */
+  readonly currentEarnings: string
+  /** `liabilities.total + equity.total + currentEarnings`. */
+  readonly totalLiabilitiesAndEquity: string
+  /** True when `assets.total` equals `totalLiabilitiesAndEquity`. */
+  readonly balanced: boolean
+}

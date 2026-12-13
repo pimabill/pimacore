@@ -2,10 +2,14 @@ import { createHash } from 'node:crypto'
 import { ErpError, invalidInput, knownErrorCodes } from '@pimacore/core'
 import type {
   AccountType,
+  BalanceSheet,
   JournalLineInput,
   JournalSource,
   NormalBalance,
   PostingRule,
+  ProfitAndLoss,
+  ReportLine,
+  ReportSection,
   TrialBalanceRow,
 } from './types'
 
@@ -206,4 +210,97 @@ export function trialBalanceRows(
 /** Journal numbers are zero-padded to six digits, then grow as needed. */
 export function formatJournalNumber(value: bigint): string {
   return value.toString().padStart(6, '0')
+}
+
+export interface ReportAccount {
+  readonly id: string
+  readonly code: string
+  readonly name: string
+  readonly type: AccountType
+  readonly parentId: string | null
+}
+
+/** Debit-natured sections show the signed (debit-positive) amount; the rest flip it. */
+const DEBIT_NATURED: ReadonlySet<AccountType> = new Set(['asset', 'expense'])
+
+/**
+ * One report section: the accounts of `type` with a non-zero signed total in
+ * `currency`, in the section's natural sign, sorted by code.
+ */
+export function reportSection(
+  type: AccountType,
+  totals: ReadonlyMap<string, bigint>,
+  accounts: ReadonlyMap<string, ReportAccount>,
+  currency: string,
+): ReportSection {
+  const sign = DEBIT_NATURED.has(type) ? 1n : -1n
+  const lines: ReportLine[] = []
+  let total = 0n
+  for (const [key, signed] of totals) {
+    const { accountId, currency: lineCurrency } = splitBalanceKey(key)
+    if (lineCurrency !== currency || signed === 0n) continue
+    const account = accounts.get(accountId)
+    if (account === undefined || account.type !== type) continue
+    const amount = signed * sign
+    total += amount
+    lines.push({
+      accountId,
+      code: account.code,
+      name: account.name,
+      parentId: account.parentId,
+      amount: amount.toString(),
+    })
+  }
+  lines.sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+  return { type, lines, total: total.toString() }
+}
+
+/** Income and expenses from movements over the range. */
+export function profitAndLoss(
+  input: { readonly from: string; readonly to: string; readonly currency: string },
+  movements: ReadonlyMap<string, bigint>,
+  accounts: ReadonlyMap<string, ReportAccount>,
+): ProfitAndLoss {
+  if (input.from > input.to) {
+    throw invalidInput(`The report starts on ${input.from}, after it ends on ${input.to}.`, {
+      from: input.from,
+      to: input.to,
+    })
+  }
+  const income = reportSection('income', movements, accounts, input.currency)
+  const expenses = reportSection('expense', movements, accounts, input.currency)
+  return {
+    currency: input.currency,
+    from: input.from,
+    to: input.to,
+    income,
+    expenses,
+    netIncome: (BigInt(income.total) - BigInt(expenses.total)).toString(),
+  }
+}
+
+/** The balance sheet from balances at the date, with unclosed earnings shown under equity. */
+export function balanceSheet(
+  input: { readonly asOf: string; readonly currency: string },
+  balances: ReadonlyMap<string, bigint>,
+  accounts: ReadonlyMap<string, ReportAccount>,
+): BalanceSheet {
+  const assets = reportSection('asset', balances, accounts, input.currency)
+  const liabilities = reportSection('liability', balances, accounts, input.currency)
+  const equity = reportSection('equity', balances, accounts, input.currency)
+  const income = BigInt(reportSection('income', balances, accounts, input.currency).total)
+  const expenses = BigInt(reportSection('expense', balances, accounts, input.currency).total)
+  const currentEarnings = income - expenses
+  const totalLiabilitiesAndEquity =
+    BigInt(liabilities.total) + BigInt(equity.total) + currentEarnings
+  return {
+    currency: input.currency,
+    asOf: input.asOf,
+    assets,
+    liabilities,
+    equity,
+    currentEarnings: currentEarnings.toString(),
+    totalLiabilitiesAndEquity: totalLiabilitiesAndEquity.toString(),
+    balanced: BigInt(assets.total) === totalLiabilitiesAndEquity,
+  }
 }

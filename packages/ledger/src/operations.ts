@@ -14,11 +14,14 @@ import {
   ACCOUNT_TYPES,
   assertBalanced,
   balanceKey,
+  balanceSheet,
   breachesNormalSide,
   buildLinesFromRules,
   deltasByAccount,
   formatJournalNumber,
   journalRequestHash,
+  profitAndLoss,
+  type ReportAccount,
   splitBalanceKey,
   type TrialBalanceAccount,
   trialBalanceRows,
@@ -37,6 +40,7 @@ import type {
   Account,
   AccountBalance,
   AccountType,
+  BalanceSheet,
   Journal,
   JournalLine,
   JournalLineInput,
@@ -46,6 +50,7 @@ import type {
   LedgerVerifyResult,
   PostingRule,
   PostResult,
+  ProfitAndLoss,
   TrialBalanceRow,
 } from './types'
 
@@ -735,24 +740,50 @@ export const trialBalance = defineQuery({
         { id: row.id, code: row.code, name: row.name, type: row.type as AccountType },
       ]),
     )
-    // Latest snapshot per account and currency at or before asOf, then lines after it.
-    const bases = new Map<string, { amount: bigint; asOf: string }>()
-    for (const row of await store.snapshots({ atOrBefore: input.asOf })) {
-      bases.set(balanceKey(row.account_id, row.currency), {
-        amount: toBigIntValue(row.balance_minor),
-        asOf: row.as_of,
-      })
-    }
-    const totals = new Map<string, bigint>(
-      [...bases.entries()].map(([key, base]) => [key, base.amount]),
+    return trialBalanceRows(await store.balancesAt(input.asOf), accounts)
+  },
+})
+
+async function reportAccounts(store: LedgerStore): Promise<Map<string, ReportAccount>> {
+  return new Map(
+    (await store.allAccounts()).map((row) => [
+      row.id,
+      {
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        type: row.type as AccountType,
+        parentId: row.parent_id,
+      },
+    ]),
+  )
+}
+
+export const profitAndLossReport = defineQuery({
+  name: 'ledger.report.profit_and_loss',
+  permission: 'ledger.read',
+  description:
+    'Profit and loss (income statement) for a date range in one currency: income and expense accounts with their movement, and net income.',
+  input: s.object({ from: s.date(), to: s.date(), currency: s.currency() }),
+  async handler(cx, input): Promise<ProfitAndLoss> {
+    const store = await LedgerStore.open(cx.runtime, cx.ctx)
+    return profitAndLoss(
+      input,
+      await store.movements(input.from, input.to, input.currency),
+      await reportAccounts(store),
     )
-    for (const line of await store.fetchLines({ asOf: input.asOf })) {
-      const key = balanceKey(line.accountId, line.currency)
-      const base = bases.get(key)
-      if (base !== undefined && line.occurredOn <= base.asOf) continue
-      totals.set(key, (totals.get(key) ?? 0n) + line.amountMinor)
-    }
-    return trialBalanceRows(totals, accounts)
+  },
+})
+
+export const balanceSheetReport = defineQuery({
+  name: 'ledger.report.balance_sheet',
+  permission: 'ledger.read',
+  description:
+    'Balance sheet at the end of a date in one currency: assets, liabilities and equity, with income less expenses not yet closed shown as current earnings.',
+  input: s.object({ asOf: s.date(), currency: s.currency() }),
+  async handler(cx, input): Promise<BalanceSheet> {
+    const store = await LedgerStore.open(cx.runtime, cx.ctx)
+    return balanceSheet(input, await store.balancesAt(input.asOf), await reportAccounts(store))
   },
 })
 
@@ -855,6 +886,8 @@ export const ledgerQueries = [
   getJournalLines,
   balanceAsOf,
   trialBalance,
+  profitAndLossReport,
+  balanceSheetReport,
   verifyLedger,
   lockPeriodFor,
 ] as const

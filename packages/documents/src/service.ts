@@ -12,6 +12,7 @@ import { ledgerApi } from '@pimacore/ledger'
 import { partiesApi } from '@pimacore/parties'
 import { tableMigrations } from '@pimacore/storage'
 import {
+  agingReportQuery,
   applyAllocation,
   approveDocument,
   createDocument,
@@ -32,6 +33,8 @@ import {
 } from './operations'
 import { documentsTables } from './schema'
 import type {
+  AgingInput,
+  AgingReport,
   AppliedAllocation,
   CreateDocumentInput,
   CreatePostingRuleInput,
@@ -69,6 +72,8 @@ export interface DocumentService {
   createPostingRule(ctx: Ctx, input: CreatePostingRuleInput): Promise<PostingRuleSet>
   listPostingRules(ctx: Ctx, documentType?: PostableDocumentType): Promise<PostingRuleSet[]>
   verify(ctx: Ctx): Promise<DocumentsVerifyResult>
+  /** Open invoices (receivable) or bills (payable) by party, bucketed by days overdue. */
+  aging(ctx: Ctx, input: AgingInput): Promise<AgingReport>
 }
 
 /** What other modules may call. Payments settle documents only through this. */
@@ -111,6 +116,7 @@ export function createDocumentsService(runtime: ModuleRuntime): DocumentService 
     createPostingRule: (ctx, input) => runtime.run(createPostingRule, ctx, input),
     listPostingRules: (ctx, documentType) => runtime.run(listPostingRules, ctx, { documentType }),
     verify: (ctx) => runtime.run(verifyDocuments, ctx, {}),
+    aging: (ctx, input) => runtime.run(agingReportQuery, ctx, input),
   }
 }
 

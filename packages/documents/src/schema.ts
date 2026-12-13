@@ -11,6 +11,8 @@ export const documentTable: TableDef = table('document', (t) => {
   t.column(col.text('currency').notNull())
   t.column(col.text('status').notNull())
   t.column(col.text('occurred_on').notNull())
+  // When payment is due; null means on the document date.
+  t.column(col.text('due_on'))
   t.column(col.bigint('subtotal_minor').notNull())
   t.column(col.bigint('tax_minor').notNull())
   t.column(col.bigint('total_minor').notNull())

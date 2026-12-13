@@ -1,12 +1,5 @@
 import type { DialectKind, MigrationStep } from '@pimacore/core'
-import {
-  col,
-  compileOnlyKysely,
-  type Engine,
-  sql,
-  type TableDef,
-  table,
-} from '@pimacore/storage'
+import { col, compileOnlyKysely, type Engine, sql, type TableDef, table } from '@pimacore/storage'
 import { CURRENCY_SEED } from './currency-seed'
 
 export interface LedgerCurrencyRowShape {

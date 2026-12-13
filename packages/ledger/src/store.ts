@@ -486,6 +486,55 @@ export class LedgerStore {
     return totals
   }
 
+  /**
+   * Signed balance of every account and currency at the end of `asOf`: the
+   * latest snapshot at or before the date, plus lines after it.
+   */
+  async balancesAt(asOf: string): Promise<Map<string, bigint>> {
+    const bases = new Map<string, { amount: bigint; asOf: string }>()
+    for (const row of await this.snapshots({ atOrBefore: asOf })) {
+      bases.set(balanceKey(row.account_id, row.currency), {
+        amount: toBigIntValue(row.balance_minor),
+        asOf: row.as_of,
+      })
+    }
+    const totals = new Map<string, bigint>(
+      [...bases.entries()].map(([key, base]) => [key, base.amount]),
+    )
+    for (const line of await this.fetchLines({ asOf })) {
+      const key = balanceKey(line.accountId, line.currency)
+      const base = bases.get(key)
+      if (base !== undefined && line.occurredOn <= base.asOf) continue
+      totals.set(key, (totals.get(key) ?? 0n) + line.amountMinor)
+    }
+    return totals
+  }
+
+  /** Signed movement per account in one currency between two dates, both inclusive, summed in SQL. */
+  async movements(from: string, to: string, currency: string): Promise<Map<string, bigint>> {
+    const rows = await this.db
+      .selectFrom('ledger_line')
+      .innerJoin('ledger_journal', (join) =>
+        join
+          .onRef('ledger_journal.tenant_id', '=', 'ledger_line.tenant_id')
+          .onRef('ledger_journal.id', '=', 'ledger_line.journal_id'),
+      )
+      .select((eb) => [
+        'ledger_line.account_id as account_id',
+        eb.fn.sum<bigint>('ledger_line.amount_minor').as('total'),
+      ])
+      .where('ledger_line.tenant_id', '=', this.tenantId)
+      .where('ledger_line.currency', '=', currency)
+      .where('ledger_journal.status', 'in', ['posted', 'reversed'])
+      .where('ledger_journal.occurred_on', '>=', from)
+      .where('ledger_journal.occurred_on', '<=', to)
+      .groupBy('ledger_line.account_id')
+      .execute()
+    return new Map(
+      rows.map((row) => [balanceKey(row.account_id, currency), toBigIntValue(row.total)]),
+    )
+  }
+
   async snapshots(filter: { asOf?: string; atOrBefore?: string } = {}): Promise<SnapshotRow[]> {
     let query = this.table('ledger_snapshot').select()
     if (filter.asOf !== undefined) query = query.where('as_of', '=', filter.asOf)

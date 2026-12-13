@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto'
 import { divideRound, ErpError, invalidInput, knownErrorCodes, type Money } from '@pimacore/core'
-import type { DocumentStatus, DocumentType, PostableDocumentType } from './types'
+import type {
+  AgingBucket,
+  AgingKind,
+  AgingReport,
+  DocumentStatus,
+  DocumentType,
+  PostableDocumentType,
+} from './types'
 
 export const DOCUMENT_TYPES = [
   'quote',
@@ -171,4 +178,116 @@ export function canonicalJson(value: unknown): string {
 
 export function requestHash(payload: unknown): string {
   return createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex')
+}
+
+/** The documents each aging kind covers. */
+export const AGING_TYPES: Readonly<Record<AgingKind, DocumentType>> = {
+  receivable: 'invoice',
+  payable: 'bill',
+}
+
+export const DEFAULT_AGING_BUCKETS: readonly number[] = [30, 60, 90]
+
+/** Buckets from ascending upper bounds: current, 1–30, 31–60, 61–90, over 90. */
+export function agingBuckets(limits: readonly number[]): AgingBucket[] {
+  for (const [index, limit] of limits.entries()) {
+    const previous = limits[index - 1]
+    if (!Number.isInteger(limit) || limit < 1 || (previous !== undefined && limit <= previous)) {
+      throw invalidInput(
+        'Aging buckets must be whole numbers of days, ascending, each at least 1.',
+        {
+          buckets: [...limits],
+          path: 'buckets',
+        },
+      )
+    }
+  }
+  const buckets: AgingBucket[] = [{ label: 'current', minDaysOverdue: null, maxDaysOverdue: 0 }]
+  let from = 1
+  for (const limit of limits) {
+    buckets.push({ label: `${from}-${limit}`, minDaysOverdue: from, maxDaysOverdue: limit })
+    from = limit + 1
+  }
+  buckets.push({ label: `over ${from - 1}`, minDaysOverdue: from, maxDaysOverdue: null })
+  return buckets
+}
+
+const DAY_MS = 86_400_000
+
+/** Whole days from `from` to `to` (both `YYYY-MM-DD`), negative when `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+}
+
+export interface OpenDocument {
+  readonly partyId: string
+  readonly currency: string
+  readonly occurredOn: string
+  readonly dueOn: string | null
+  readonly outstandingMinor: bigint
+}
+
+/** Group open documents by party and currency into aging buckets. */
+export function agingReport(
+  kind: AgingKind,
+  asOf: string,
+  buckets: readonly AgingBucket[],
+  documents: readonly OpenDocument[],
+  names: Readonly<Record<string, string>>,
+): AgingReport {
+  const bucketOf = (overdue: number): number => {
+    const index = buckets.findIndex(
+      (bucket) =>
+        (bucket.minDaysOverdue === null || overdue >= bucket.minDaysOverdue) &&
+        (bucket.maxDaysOverdue === null || overdue <= bucket.maxDaysOverdue),
+    )
+    return index === -1 ? buckets.length - 1 : index
+  }
+  const rows = new Map<
+    string,
+    { partyId: string; currency: string; amounts: bigint[]; documents: number }
+  >()
+  const totals = new Map<string, bigint[]>()
+  for (const document of documents) {
+    if (document.outstandingMinor === 0n) continue
+    const index = bucketOf(daysBetween(document.dueOn ?? document.occurredOn, asOf))
+    const key = `${document.partyId}::${document.currency}`
+    const row = rows.get(key) ?? {
+      partyId: document.partyId,
+      currency: document.currency,
+      amounts: buckets.map(() => 0n),
+      documents: 0,
+    }
+    row.amounts[index] = (row.amounts[index] ?? 0n) + document.outstandingMinor
+    row.documents += 1
+    rows.set(key, row)
+    const total = totals.get(document.currency) ?? buckets.map(() => 0n)
+    total[index] = (total[index] ?? 0n) + document.outstandingMinor
+    totals.set(document.currency, total)
+  }
+  const sum = (amounts: readonly bigint[]) => amounts.reduce((acc, amount) => acc + amount, 0n)
+  const sortKey = (row: { partyId: string; currency: string }) =>
+    `${(names[row.partyId] ?? row.partyId).toLowerCase()}\u0000${row.partyId}\u0000${row.currency}`
+  return {
+    kind,
+    asOf,
+    buckets,
+    rows: [...rows.values()]
+      .sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0))
+      .map((row) => ({
+        partyId: row.partyId,
+        partyName: names[row.partyId] ?? null,
+        currency: row.currency,
+        amounts: row.amounts.map(String),
+        total: sum(row.amounts).toString(),
+        documents: row.documents,
+      })),
+    totals: [...totals.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([currency, amounts]) => ({
+        currency,
+        amounts: amounts.map(String),
+        total: sum(amounts).toString(),
+      })),
+  }
 }

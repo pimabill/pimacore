@@ -56,6 +56,8 @@ describe('ledger commands', () => {
       'ledger.period.list',
       'ledger.period.lock_for',
       'ledger.period.reopen',
+      'ledger.report.balance_sheet',
+      'ledger.report.profit_and_loss',
       'ledger.snapshots.rebuild',
       'ledger.trial_balance.get',
       'ledger.verify',

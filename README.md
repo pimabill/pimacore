@@ -52,7 +52,7 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 | `pimacore` | Umbrella: one import path, installs audit and custom fields, runs migrations |
 | `@pimacore/core` | Ids, money, clock, errors, permissions, commands, module registry, tenancy |
 | `@pimacore/storage` | Executors for pg, mysql2 and SQLite; portable schema; migrations |
-| `@pimacore/ledger` | Accounts, journals, periods, balances, trial balance |
+| `@pimacore/ledger` | Accounts, journals, periods, balances, trial balance, profit and loss, balance sheet |
 | `@pimacore/audit` | Append-only trail with hashing, anchors and verification |
 | `@pimacore/fields` | Custom field definitions and typed values |
 | `@pimacore/parties` · `catalog` · `documents` · `payments` · `approvals` · `settings` | Business records |

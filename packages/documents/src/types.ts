@@ -28,6 +28,8 @@ export interface CreateDocumentInput {
   readonly currency: string
   /** Defaults to today. */
   readonly occurredOn?: string
+  /** When payment is due, on or after `occurredOn`. Omit for due on the document date. */
+  readonly dueOn?: string
   readonly idempotencyKey: string
   /** Defaults per type: INV, BILL, CN, RCPT, QUOTE, ORD. */
   readonly series?: string
@@ -56,6 +58,8 @@ export interface DocumentSummary {
   readonly currency: string
   readonly status: DocumentStatus
   readonly occurredOn: string
+  /** When payment is due; null means on `occurredOn`. */
+  readonly dueOn: string | null
   readonly subtotal: Money
   readonly tax: Money
   readonly total: Money
@@ -134,4 +138,59 @@ export interface DocumentsVerifyResult {
   readonly valid: boolean
   readonly documentsChecked: number
   readonly issues: readonly DocumentIssue[]
+}
+
+/** Receivables age open invoices; payables age open bills. */
+export type AgingKind = 'receivable' | 'payable'
+
+export interface AgingInput {
+  readonly kind: AgingKind
+  /** The day ages are counted to. Defaults to today. */
+  readonly asOf?: string
+  /** Only documents in this currency. */
+  readonly currency?: string
+  /** Upper bounds, in days overdue, of each bucket after "current". Default `[30, 60, 90]`. */
+  readonly buckets?: readonly number[]
+}
+
+export interface AgingBucket {
+  /** `current`, `1-30`, …, `over 90`. */
+  readonly label: string
+  /** Null for the open-ended low end ("current" is everything not yet overdue). */
+  readonly minDaysOverdue: number | null
+  /** Null for the open-ended high end. */
+  readonly maxDaysOverdue: number | null
+}
+
+export interface AgingRow {
+  readonly partyId: string
+  /** Null when the party module no longer knows the party. */
+  readonly partyName: string | null
+  readonly currency: string
+  /** Outstanding minor units per bucket, as strings, in `buckets` order. */
+  readonly amounts: readonly string[]
+  readonly total: string
+  /** How many open documents the row covers. */
+  readonly documents: number
+}
+
+export interface AgingTotal {
+  readonly currency: string
+  readonly amounts: readonly string[]
+  readonly total: string
+}
+
+/**
+ * Open balances by party and how long they are overdue. Balances are the
+ * documents' current outstanding amounts; `asOf` sets the day ages are
+ * counted to, and leaves out documents dated after it.
+ */
+export interface AgingReport {
+  readonly kind: AgingKind
+  readonly asOf: string
+  readonly buckets: readonly AgingBucket[]
+  /** One row per party and currency, sorted by party name. */
+  readonly rows: readonly AgingRow[]
+  /** One total per currency. */
+  readonly totals: readonly AgingTotal[]
 }

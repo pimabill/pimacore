@@ -9,6 +9,7 @@ import {
 import { tableMigrations } from '@pimacore/storage'
 import {
   balanceAsOf,
+  balanceSheetReport,
   closePeriod,
   createAccount,
   createPeriod,
@@ -21,6 +22,7 @@ import {
   listPeriods,
   lockPeriodFor,
   postJournal,
+  profitAndLossReport,
   rebuildSnapshots,
   reopenPeriod,
   reverseJournal,
@@ -31,6 +33,8 @@ import { currencySeedMigrations, ledgerCurrencyTable, ledgerTables } from './sch
 import type {
   Account,
   AccountBalance,
+  BalanceSheet,
+  BalanceSheetInput,
   CreateAccountInput,
   CreatePeriodInput,
   Journal,
@@ -39,6 +43,8 @@ import type {
   LedgerVerifyResult,
   PostJournalInput,
   PostResult,
+  ProfitAndLoss,
+  ProfitAndLossInput,
   ReverseJournalInput,
   TrialBalanceRow,
 } from './types'
@@ -63,6 +69,10 @@ export interface LedgerService {
   getJournalLines(ctx: Ctx, journalId: string): Promise<JournalLine[]>
   balanceAsOf(ctx: Ctx, accountId: string, asOf: string, currency?: string): Promise<AccountBalance>
   trialBalance(ctx: Ctx, asOf: string): Promise<TrialBalanceRow[]>
+  /** Income, expenses and net income over a date range, in one currency. */
+  profitAndLoss(ctx: Ctx, input: ProfitAndLossInput): Promise<ProfitAndLoss>
+  /** Assets, liabilities and equity at the end of a date, in one currency. */
+  balanceSheet(ctx: Ctx, input: BalanceSheetInput): Promise<BalanceSheet>
   /** Rebuild every closed period's snapshots from lines, ignoring existing snapshots. */
   rebuild(ctx: Ctx): Promise<{ periodsRebuilt: number }>
   /** Recompute journal balances and snapshots from source rows and report any mismatch. */
@@ -109,6 +119,8 @@ export function createLedgerService(runtime: ModuleRuntime): LedgerService {
         ...(currency === undefined ? {} : { currency }),
       }),
     trialBalance: (ctx, asOf) => runtime.run(trialBalance, ctx, { asOf }),
+    profitAndLoss: (ctx, input) => runtime.run(profitAndLossReport, ctx, input),
+    balanceSheet: (ctx, input) => runtime.run(balanceSheetReport, ctx, input),
     rebuild: (ctx) => runtime.run(rebuildSnapshots, ctx, {}),
     verify: (ctx) => runtime.run(verifyLedger, ctx, {}),
   }

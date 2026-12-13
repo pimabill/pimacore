@@ -18,8 +18,12 @@ import { ledgerApi, type RuleLineInput } from '@pimacore/ledger'
 import { partiesApi } from '@pimacore/parties'
 import { toBigIntValue, toNullableString } from '@pimacore/storage'
 import {
+  AGING_TYPES,
   APPROVAL_ENTITY,
+  agingBuckets,
+  agingReport,
   assertTransition,
+  DEFAULT_AGING_BUCKETS,
   DEFAULT_SERIES,
   DOCUMENT_STATUSES,
   DOCUMENT_TYPES,
@@ -44,6 +48,7 @@ import {
   rowToTaxCode,
 } from './store'
 import type {
+  AgingReport,
   AppliedAllocation,
   DocumentIssue,
   DocumentStatus,
@@ -73,6 +78,7 @@ const documentFields = {
   partyId: s.id(),
   currency: s.currency(),
   occurredOn: s.date().optional(),
+  dueOn: s.date().optional(),
   idempotencyKey: s.string({ min: 1, max: 191 }),
   series: code().optional(),
   lines: s.array(lineInput, { min: 1, max: 1000 }),
@@ -179,6 +185,14 @@ async function createRow(
 ): Promise<{ row: DocumentRow; replayed: boolean }> {
   const now = cx.runtime.clock.now()
   const occurredOn = input.occurredOn ?? now.toISOString().slice(0, 10)
+  const dueOn = input.dueOn ?? null
+  if (dueOn !== null && dueOn < occurredOn) {
+    throw invalidInput(`The document is dated ${occurredOn} but due on ${dueOn}, before it.`, {
+      occurredOn,
+      dueOn,
+      path: 'dueOn',
+    })
+  }
   const series = input.series ?? DEFAULT_SERIES[type]
   const metadata = input.metadata ?? null
   const hash = requestHash({
@@ -187,6 +201,7 @@ async function createRow(
     partyId: input.partyId,
     currency: input.currency,
     occurredOn,
+    dueOn,
     series,
     lines: input.lines.map((line) => ({
       description: line.description,
@@ -227,6 +242,7 @@ async function createRow(
     currency: input.currency,
     status: 'draft',
     occurred_on: occurredOn,
+    due_on: dueOn,
     subtotal_minor: subtotalMinor,
     tax_minor: taxTotal,
     total_minor: subtotalMinor + taxTotal,
@@ -1003,6 +1019,35 @@ export const documentsCommands = [
   applyAllocation,
 ]
 
+export const agingReportQuery = defineQuery({
+  name: 'documents.report.aging',
+  permission: 'documents.read',
+  description:
+    'Receivables or payables aging: open invoices or bills by party and currency, bucketed by days overdue (current, 1-30, 31-60, 61-90, over 90 by default).',
+  input: s.object({
+    kind: s.enum(['receivable', 'payable'] as const),
+    asOf: s.date().optional(),
+    currency: s.currency().optional(),
+    buckets: s.array(s.integer({ min: 1, max: 3650 }), { min: 1, max: 10 }).optional(),
+  }),
+  async handler(cx, input): Promise<AgingReport> {
+    const buckets = agingBuckets(input.buckets ?? DEFAULT_AGING_BUCKETS)
+    const asOf = input.asOf ?? cx.runtime.clock.now().toISOString().slice(0, 10)
+    const store = await DocumentsStore.open(cx.runtime, cx.ctx)
+    const rows = await store.openDocuments(AGING_TYPES[input.kind], asOf, input.currency)
+    const open = rows.map((row) => ({
+      partyId: row.party_id,
+      currency: row.currency,
+      occurredOn: row.occurred_on,
+      dueOn: toNullableString(row.due_on),
+      outstandingMinor: toBigIntValue(row.total_minor) - toBigIntValue(row.paid_minor),
+    }))
+    const { parties } = useDeps(cx.runtime, deps)
+    const names = await parties.names(cx.ctx, [...new Set(open.map((row) => row.partyId))])
+    return agingReport(input.kind, asOf, buckets, open, names)
+  },
+})
+
 export const documentsQueries = [
   getDocument,
   listDocuments,
@@ -1010,4 +1055,5 @@ export const documentsQueries = [
   listPostingRules,
   paidAmounts,
   verifyDocuments,
+  agingReportQuery,
 ]

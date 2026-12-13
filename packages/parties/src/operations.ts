@@ -285,4 +285,22 @@ export const partiesCommands = [
   addPartyAddress,
   addPartyContact,
 ] as const
-export const partiesQueries = [getParty, listParties] as const
+export const partyNames = defineQuery({
+  name: 'parties.party.names',
+  permission: 'parties.read',
+  internal: true,
+  description: 'Display names of the given parties, keyed by id. Unknown ids are left out.',
+  input: s.object({ partyIds: s.array(s.id(), { max: 10_000 }) }),
+  async handler(cx, input): Promise<Record<string, string>> {
+    if (input.partyIds.length === 0) return {}
+    const store = await PartiesStore.open(cx.runtime, cx.ctx)
+    const rows = await store
+      .table('party')
+      .select()
+      .where('id', 'in', [...new Set(input.partyIds)])
+      .execute()
+    return Object.fromEntries(rows.map((row) => [row.id, row.display_name]))
+  },
+})
+
+export const partiesQueries = [getParty, listParties, partyNames] as const

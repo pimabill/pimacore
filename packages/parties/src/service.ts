@@ -16,6 +16,7 @@ import {
   listParties,
   partiesCommands,
   partiesQueries,
+  partyNames,
   updateParty,
 } from './operations'
 import { partiesTables } from './schema'
@@ -45,6 +46,8 @@ export interface PartyService {
 /** What other modules may call: reads that the caller's own operation already authorized. */
 export interface PartiesInternal {
   get(ctx: Ctx, partyId: string): Promise<PartyDetails>
+  /** Display names keyed by id, in one query. Unknown ids are left out. */
+  names(ctx: Ctx, partyIds: readonly string[]): Promise<Record<string, string>>
 }
 
 export const partiesApi = token<PartiesInternal>('parties')
@@ -73,6 +76,7 @@ export function parties(): ModuleManifest<{
     provides: [
       provide(partiesApi, (runtime) => ({
         get: (ctx, partyId) => runtime.runInternal(getParty, ctx, { partyId }),
+        names: (ctx, partyIds) => runtime.runInternal(partyNames, ctx, { partyIds: [...partyIds] }),
       })),
     ],
     commands: partiesCommands,

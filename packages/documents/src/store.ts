@@ -45,6 +45,7 @@ export interface DocumentRow {
   currency: string
   status: string
   occurred_on: string
+  due_on: string | null
   subtotal_minor: bigint
   tax_minor: bigint
   total_minor: bigint
@@ -143,6 +144,7 @@ export function rowToSummary(row: DocumentRow, lines: readonly DocumentLineRow[]
     currency,
     status: row.status as DocumentStatus,
     occurredOn: row.occurred_on,
+    dueOn: toNullableString(row.due_on),
     subtotal: Money.of(toBigIntValue(row.subtotal_minor), currency),
     tax: Money.of(toBigIntValue(row.tax_minor), currency),
     total,
@@ -235,6 +237,17 @@ export class DocumentsStore {
     const out = new Map<string, DocumentRow>()
     for (const id of [...new Set(documentIds)].sort()) out.set(id, await this.document(id, true))
     return out
+  }
+
+  /** Posted documents of a type with money still outstanding, dated on or before `asOf`. */
+  async openDocuments(type: string, asOf: string, currency?: string): Promise<DocumentRow[]> {
+    let query = this.table('document')
+      .select()
+      .where('type', '=', type)
+      .where('status', 'in', ['posted', 'partially_paid'])
+      .where('occurred_on', '<=', asOf)
+    if (currency !== undefined) query = query.where('currency', '=', currency)
+    return query.execute()
   }
 
   async lines(documentId: string): Promise<DocumentLineRow[]> {

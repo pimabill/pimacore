@@ -111,6 +111,7 @@
       "DOCUMENT_TYPES: object",
       "POSTABLE_TYPES: object",
       "TRANSITIONS: object",
+      "agingReportQuery: object",
       "applyAllocation: object",
       "approveDocument: object",
       "canTransition: function",
@@ -169,6 +170,7 @@
       "assertBalanced: function",
       "balanceAsOf: object",
       "balanceByCurrency: function",
+      "balanceSheetReport: object",
       "buildLinesFromRules: function",
       "closePeriod: object",
       "createAccount: object",
@@ -189,6 +191,7 @@
       "listPeriods: object",
       "lockPeriodFor: object",
       "postJournal: object",
+      "profitAndLossReport: object",
       "rebuildSnapshots: object",
       "reopenPeriod: object",
       "reverseJournal: object",
@@ -210,6 +213,7 @@
       "partiesCommands: object",
       "partiesQueries: object",
       "partiesTables: object",
+      "partyNames: object",
       "updateParty: object"
     ],
     "@pimacore/payments": [
@@ -1164,6 +1168,10 @@
             "type": "string",
             "format": "date"
           },
+          "dueOn": {
+            "type": "string",
+            "format": "date"
+          },
           "idempotencyKey": {
             "type": "string",
             "minLength": 1,
@@ -1286,6 +1294,10 @@
             "pattern": "^[A-Za-z]{3}$"
           },
           "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueOn": {
             "type": "string",
             "format": "date"
           },
@@ -1577,6 +1589,42 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.report.aging",
+      "kind": "query",
+      "module": "documents",
+      "permission": "documents.read",
+      "description": "Receivables or payables aging: open invoices or bills by party and currency, bucketed by days overdue (current, 1-30, 31-60, 61-90, over 90 by default).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["receivable", "payable"]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": ["kind"],
         "additionalProperties": false
       }
     },
@@ -2226,6 +2274,54 @@
       }
     },
     {
+      "name": "ledger.report.balance_sheet",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Balance sheet at the end of a date in one currency: assets, liabilities and equity, with income less expenses not yet closed shown as current earnings.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          }
+        },
+        "required": ["asOf", "currency"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.report.profit_and_loss",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Profit and loss (income statement) for a date range in one currency: income and expense accounts with their movement, and net income.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          }
+        },
+        "required": ["from", "to", "currency"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ledger.snapshots.rebuild",
       "kind": "command",
       "module": "ledger",
@@ -2476,6 +2572,30 @@
         "required": [],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "parties.party.names",
+      "kind": "query",
+      "module": "parties",
+      "permission": "parties.read",
+      "description": "Display names of the given parties, keyed by id. Unknown ids are left out.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "partyIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": ["partyIds"],
+        "additionalProperties": false
+      },
+      "internal": true
     },
     {
       "name": "parties.party.update",

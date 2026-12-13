@@ -1,0 +1,17 @@
+/* Brand: a deep ledger green with a warm accent. Starlight derives the rest. */
+:root {
+  --sl-color-accent-low: #0b2e22;
+  --sl-color-accent: #1f9d6f;
+  --sl-color-accent-high: #b8f0d8;
+  --sl-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d4f5e6;
+  --sl-color-accent: #137a55;
+  --sl-color-accent-high: #0b3d2b;
+}
+
+.hero .tagline {
+  max-width: 36rem;
+}

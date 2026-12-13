@@ -1,0 +1,33 @@
+---
+title: Packages
+description: What each pimacore package contains.
+---
+
+All packages are ESM and CommonJS, ship TypeScript types, and version together.
+
+| Package | Contents |
+|---|---|
+| `pimacore` | Umbrella: re-exports `@pimacore/core` and every module factory. Its `createErp` installs audit and custom fields, wires the outbox and number sequences, and adds `migrate()` |
+| `@pimacore/core` | `createErp`, `Ctx`, `Money`, ids, clock, `ErpError`, permissions, tenancy, commands and queries, the `s` schema builder, the module contract |
+| `@pimacore/storage` | Executors (`pgExecutor`, `mysqlExecutor`, `sqliteExecutor`, `nodeSqliteExecutor`), the portable schema DSL, migrations, tenant-scoped queries, outbox, sequences |
+| `@pimacore/ledger` | `ledger()`: accounts, periods, journals, reversals, posting rules, balances, trial balance |
+| `@pimacore/audit` | `audit()`: the append-only trail, `verify`, `timeline`, export. Installed automatically by the umbrella |
+| `@pimacore/fields` | `fields()`: custom field definitions and typed values. Installed automatically by the umbrella |
+| `@pimacore/parties` | `parties()`: organisations and people, roles, addresses, contacts |
+| `@pimacore/catalog` | `catalog()`: items and prices |
+| `@pimacore/documents` | `documents()`: invoices and bills, tax codes, posting rules, numbering, approval, void |
+| `@pimacore/payments` | `payments()`: receipts and payments, allocation against documents |
+| `@pimacore/approvals` | `approvals()`: rules, requests, decisions |
+| `@pimacore/settings` | `settings()`: typed tenant settings |
+| `@pimacore/testing` | JSON vector runner and the conformance suite, for adapters and packs |
+
+## Module dependencies
+
+Modules declare what they need, and `createErp` installs them in dependency order. It fails with `MODULE_INVALID` when a dependency is missing.
+
+| Module | Needs |
+|---|---|
+| `documents` | `ledger`, `parties`, `approvals`, `catalog` |
+| `payments` | `documents`, `ledger` |
+| `catalog` | `parties` |
+| every module | `audit`, which the umbrella always installs |

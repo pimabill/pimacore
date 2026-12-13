@@ -1,3 +1,8 @@
+/**
+ * Kernel: ids, money, clock, errors, permissions, module registry, unit of work.
+ *
+ * @module @pimacore/core
+ */
 export * from './atomic'
 export * from './clock'
 export * from './command'

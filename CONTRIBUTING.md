@@ -4,7 +4,7 @@ Thanks for helping. This project is small on purpose and strict on correctness: 
 
 ## Before you start
 
-- Read the [pack guide](./docs/pack-guide.md): core modules follow the same contract as packs.
+- Read the [pack guide](https://core.pimabill.com/guides/writing-a-pack/): core modules follow the same contract as packs.
 - For a feature, open an issue first. Core holds only what nearly every business needs and what is neutral across countries and industries; anything else belongs in a pack.
 - For a bug, include the engine, version, placement (shared/schema/database/single) and a minimal reproduction.
 
@@ -32,7 +32,7 @@ PIMACORE_TEST_MYSQL_URL=mysql://root:pass@localhost:3306/db pnpm test
 1. Branch from `main`.
 2. Keep the layering: `core` ← `storage` ← modules ← surfaces. Modules call each other only through a declared internal API (`deps` / `provides`) or an event, never by importing another module's internals.
 3. Add a test that fails before the change. A bug fix starts with a regression vector.
-4. Update the docs and the module manifest if the public API changed.
+4. Update the docs (`docs/src/content/docs`, preview with `pnpm docs:dev`) and the module manifest if the public API changed.
 5. Never edit a released migration step; add a new one, then record it with `pnpm migrations:lock`. The test suite fails if a recorded step changes.
 6. Add a changeset for every published package that changed:
 

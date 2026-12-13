@@ -60,10 +60,12 @@ Pre-release. APIs may change before 1.0.
 
 ## Documentation
 
-- [Writing a pack](./docs/pack-guide.md): add your own module
-- [Writing an adapter](./docs/adapter-guide.md): connect another database client
-- [Conformance](./docs/conformance.md): what "supported" means and how it is tested
-- [Quickstart example](./examples/quickstart): the full invoice → approve → pay flow on SQLite
+**[core.pimabill.com](https://core.pimabill.com)**
+
+- [Quickstart](https://core.pimabill.com/start/quickstart/): invoice → approve → pay, with books that reconcile
+- [Your transaction](https://core.pimabill.com/concepts/transactions/): how pimacore joins the transaction you own
+- [Writing a pack](https://core.pimabill.com/guides/writing-a-pack/): add your own module
+- [API reference](https://core.pimabill.com/reference/api/readme/)
 
 ## Development
 
@@ -73,6 +75,7 @@ pnpm typecheck
 pnpm test
 pnpm build
 pnpm lint
+pnpm docs:dev   # docs site on localhost
 ```
 
 Requires Node 22.13+ and pnpm 12.

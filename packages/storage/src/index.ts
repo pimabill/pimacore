@@ -1,4 +1,9 @@
 /**
+ * Storage port, dialect capabilities, Kysely driver, portable schema DSL, migrations.
+ *
+ * @module @pimacore/storage
+ */
+/**
  * Kysely is behind this package: modules import the typed query surface
  * from `@pimacore/storage`, never from `kysely` directly. `kysely` is a
  * peer dependency of this package.

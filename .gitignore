@@ -11,3 +11,7 @@ coverage/
 Thumbs.db
 .idea/
 .vscode/
+
+# Docs site
+docs/.astro/
+docs/src/content/docs/reference/api/

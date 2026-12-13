@@ -1,0 +1,108 @@
+---
+title: Quickstart
+description: Draft an invoice, approve it, post it, take payment and reconcile the books.
+---
+
+import { Steps } from '@astrojs/starlight/components'
+
+This walkthrough runs the full business flow on in-memory SQLite. The complete script is in the repository at `examples/quickstart`. Run it with:
+
+```bash
+pnpm --filter @pimacore/example-quickstart start
+```
+
+<Steps>
+
+1. **Create the ERP and migrate.**
+
+   ```ts
+   import { DatabaseSync } from 'node:sqlite'
+   import { approvals, catalog, createErp, documents, ledger, nodeSqliteExecutor, parties, payments, settings } from 'pimacore'
+
+   const erp = await createErp({
+     db: nodeSqliteExecutor(new DatabaseSync(':memory:')),
+     modules: [ledger(), parties(), catalog(), approvals(), documents(), payments(), settings()],
+   })
+   await erp.migrate()
+   ```
+
+2. **Set up the books.** Accounts, an open period, and where payments settle.
+
+   ```ts
+   const bank = await erp.ledger.createAccount(maker, { code: '1010', name: 'Bank', type: 'asset', normalBalance: 'debit', currency: 'UGX' })
+   const suspense = await erp.ledger.createAccount(maker, { code: '1900', name: 'Payment suspense', type: 'asset', normalBalance: 'debit', currency: 'UGX' })
+   const receivables = await erp.ledger.createAccount(maker, { code: '1200', name: 'Receivables', type: 'asset', normalBalance: 'debit', currency: 'UGX' })
+   const revenue = await erp.ledger.createAccount(maker, { code: '4000', name: 'Consulting revenue', type: 'income', normalBalance: 'credit', currency: 'UGX' })
+   const vatPayable = await erp.ledger.createAccount(maker, { code: '2200', name: 'VAT payable', type: 'liability', normalBalance: 'credit', currency: 'UGX' })
+
+   await erp.ledger.createPeriod(maker, { startsOn: '2026-01-01', endsOn: '2026-12-31' })
+   await erp.settings.set(maker, 'payments.bank_account_id', bank.id)
+   await erp.settings.set(maker, 'payments.suspense_account_id', suspense.id)
+   ```
+
+3. **Say how invoices post.** A tax code and a posting rule. There is no silent default: an invoice without a rule refuses to post.
+
+   ```ts
+   await erp.documents.createTaxCode(maker, { code: 'VAT18', name: 'VAT 18%', rateBps: 1800 })
+   await erp.documents.createPostingRule(maker, {
+     documentType: 'invoice',
+     legs: [
+       { role: 'receivable', accountId: receivables.id, direction: 'debit' },
+       { role: 'revenue', accountId: revenue.id, direction: 'credit' },
+       { role: 'tax', accountId: vatPayable.id, direction: 'credit' },
+     ],
+   })
+   ```
+
+4. **Require approval.** Every invoice above zero needs one approver who is not its author.
+
+   ```ts
+   await erp.approvals.createRule(maker, { entityType: 'document', threshold: Money.of(0n, 'UGX'), approverCount: 1, roles: [] })
+   ```
+
+5. **Draft, approve and post an invoice.**
+
+   ```ts
+   const customer = await erp.parties.create(maker, { kind: 'organisation', displayName: 'Gate Customer Ltd', roles: ['customer'] })
+
+   const draft = await erp.documents.createDraft(maker, 'invoice', {
+     partyId: customer.id,
+     currency: 'UGX',
+     occurredOn: '2026-06-15',
+     idempotencyKey: 'invoice-1042',
+     lines: [{ description: 'Consulting', quantity: '1', unitPrice: Money.fromDecimal('100000', 'UGX'), taxCode: 'VAT18' }],
+   })
+   await erp.documents.submitForApproval(maker, draft.id)
+
+   const request = await erp.approvals.findForEntity(maker, 'document', draft.id)
+   await erp.approvals.decide(checker, request.id, 'approve', 'looks good')
+
+   const posted = await erp.documents.post(maker, draft.id) // numbered, posted to the ledger
+   ```
+
+6. **Take payment and allocate it.**
+
+   ```ts
+   const payment = await erp.payments.record(maker, {
+     partyId: customer.id,
+     direction: 'in',
+     amount: posted.total,
+     occurredOn: '2026-06-16',
+     method: 'bank',
+     idempotencyKey: 'receipt-1042',
+   })
+   await erp.payments.allocate(maker, payment.id, [{ documentId: draft.id, amount: posted.total }])
+   ```
+
+7. **Check the books.**
+
+   ```ts
+   await erp.documents.get(maker, draft.id)              // status: 'paid'
+   await erp.ledger.balanceAsOf(maker, receivables.id, '2026-12-31') // 0
+   await erp.ledger.trialBalance(maker, '2026-12-31')    // debits equal credits
+   await erp.audit.verify(maker)                        // { valid: true, ... }
+   ```
+
+</Steps>
+
+Every call above is permission-checked, validated, audited and idempotent. In a real application, wrap related calls in your own transaction with [`erp.withTx`](/concepts/transactions/).

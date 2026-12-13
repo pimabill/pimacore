@@ -1,4 +1,7 @@
-# Writing a pack
+---
+title: Writing a pack
+description: Add your own module with schema, commands, internal APIs and tests.
+---
 
 A pack is a module manifest. The core, first-party modules and community packs all use the same contract.
 

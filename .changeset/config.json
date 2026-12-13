@@ -15,7 +15,8 @@
       "@pimacore/documents",
       "@pimacore/payments",
       "@pimacore/approvals",
-      "@pimacore/settings"
+      "@pimacore/settings",
+      "@pimacore/http"
     ]
   ],
   "linked": [],

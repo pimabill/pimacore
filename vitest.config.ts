@@ -16,6 +16,7 @@ const packages = [
   'payments',
   'approvals',
   'settings',
+  'http',
   'testing',
   'test-kit',
   'pimacore',

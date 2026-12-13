@@ -34,6 +34,7 @@
       "@pimacore/payments": ["packages/payments/src/index.ts"],
       "@pimacore/approvals": ["packages/approvals/src/index.ts"],
       "@pimacore/settings": ["packages/settings/src/index.ts"],
+      "@pimacore/http": ["packages/http/src/index.ts"],
       "@pimacore/testing": ["packages/testing/src/index.ts"],
       "@pimacore/test-kit": ["packages/test-kit/src/index.ts"]
     }

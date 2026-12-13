@@ -1,6 +1,6 @@
 ---
 title: Packages
-description: What each pimacore package contains.
+description: What each PimaCore package contains.
 ---
 
 All packages are ESM and CommonJS, ship TypeScript types, and version together.
@@ -19,6 +19,7 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/payments` | `payments()`: receipts and payments, allocation against documents |
 | `@pimacore/approvals` | `approvals()`: rules, thresholds, requests, maker-checker decisions |
 | `@pimacore/settings` | `settings()`: typed tenant settings |
+| `@pimacore/http` | `createHttpHandler`: every public operation over HTTP on web-standard `Request`/`Response`, with an OpenAPI 3.1 document |
 | `@pimacore/testing` | JSON vector runner and the conformance suite, for adapters and packs |
 
 ## Module dependencies

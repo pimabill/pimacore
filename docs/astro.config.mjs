@@ -25,6 +25,7 @@ const apiPackages = [
   'settings',
   'audit',
   'fields',
+  'http',
   'testing',
 ]
 
@@ -36,7 +37,7 @@ const description =
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareSourceCode',
-  name: 'pimacore',
+  name: 'PimaCore',
   description,
   codeRepository: repo,
   programmingLanguage: 'TypeScript',
@@ -50,7 +51,7 @@ export default defineConfig({
   base,
   integrations: [
     starlight({
-      title: 'pimacore',
+      title: 'PimaCore',
       description,
       head: [
         { tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/og.png` } },
@@ -107,6 +108,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Writing a pack', slug: 'guides/writing-a-pack' },
+            { label: 'HTTP API', slug: 'guides/http-api' },
             { label: 'Writing an adapter', slug: 'guides/writing-an-adapter' },
             { label: 'Working with AI agents', slug: 'guides/ai-agents' },
           ],

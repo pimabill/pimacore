@@ -1,0 +1,22 @@
+{
+  "name": "@pimacore/test-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Internal test harness: one way to open an engine, migrate and boot an Erp in tests. Never published.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pimacore/core": "workspace:*",
+    "@pimacore/storage": "workspace:*",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}

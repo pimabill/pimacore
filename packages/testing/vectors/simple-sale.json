@@ -1,0 +1,12 @@
+{
+  "name": "simple-sale",
+  "currency": "USD",
+  "steps": [
+    {
+      "op": "post",
+      "key": "sale-1",
+      "lines": [{ "account": "1100", "debit": 25000 }, { "account": "4000", "credit": 25000 }]
+    }
+  ],
+  "expect": { "balances": { "1100": 25000, "4000": -25000 }, "journals": 1 }
+}

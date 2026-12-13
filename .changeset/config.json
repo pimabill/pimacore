@@ -1,0 +1,25 @@
+{
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "pimacore",
+      "@pimacore/core",
+      "@pimacore/storage",
+      "@pimacore/audit",
+      "@pimacore/fields",
+      "@pimacore/ledger",
+      "@pimacore/parties",
+      "@pimacore/catalog",
+      "@pimacore/documents",
+      "@pimacore/payments",
+      "@pimacore/approvals",
+      "@pimacore/settings"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": ["@pimacore/example-quickstart", "@pimacore/test-kit"]
+}

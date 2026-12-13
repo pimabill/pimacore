@@ -1,0 +1,19 @@
+{
+  "name": "invoice-and-reversal",
+  "currency": "UGX",
+  "steps": [
+    {
+      "op": "post",
+      "key": "inv-1",
+      "lines": [{ "account": "1100", "debit": 100000 }, { "account": "4000", "credit": 100000 }]
+    },
+    {
+      "op": "post",
+      "key": "inv-1",
+      "lines": [{ "account": "1100", "debit": 100000 }, { "account": "4000", "credit": 100000 }],
+      "expect": "replayed"
+    },
+    { "op": "reverse", "of": "inv-1", "key": "rev-1" }
+  ],
+  "expect": { "balances": { "1100": 0, "4000": 0 }, "journals": 2 }
+}

@@ -1,0 +1,50 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitest/config'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+
+const packages = [
+  'core',
+  'storage',
+  'audit',
+  'fields',
+  'ledger',
+  'parties',
+  'catalog',
+  'documents',
+  'payments',
+  'approvals',
+  'settings',
+  'testing',
+  'test-kit',
+  'pimacore',
+] as const
+
+const alias = Object.fromEntries(
+  packages.map((name) => [
+    `@pimacore/${name}`,
+    path.resolve(here, `packages/${name}/src/index.ts`),
+  ]),
+)
+
+export default defineConfig({
+  resolve: { alias },
+  test: {
+    environment: 'node',
+    include: [
+      'packages/*/test/**/*.test.ts',
+      'packages/*/src/**/*.test.ts',
+      'scripts/**/*.test.ts',
+    ],
+    globals: false,
+    // Integration tests migrate a full schema per boot; under parallel load the
+    // 5 s default flakes, especially on CI runners.
+    testTimeout: 30_000,
+    coverage: {
+      provider: 'v8',
+      include: ['packages/*/src/**/*.ts'],
+      exclude: ['**/index.ts'],
+    },
+  },
+})

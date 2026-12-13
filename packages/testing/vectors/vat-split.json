@@ -1,0 +1,16 @@
+{
+  "name": "vat-split",
+  "currency": "UGX",
+  "steps": [
+    {
+      "op": "post",
+      "key": "inv-vat",
+      "lines": [
+        { "account": "1100", "debit": 118000 },
+        { "account": "4000", "credit": 100000 },
+        { "account": "2200", "credit": 18000 }
+      ]
+    }
+  ],
+  "expect": { "balances": { "1100": 118000, "4000": -100000, "2200": -18000 }, "journals": 1 }
+}

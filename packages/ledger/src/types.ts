@@ -1,0 +1,157 @@
+import { invalidInput, type Money } from '@pimacore/core'
+
+export type AccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
+export type NormalBalance = 'debit' | 'credit'
+
+/**
+ * `derived` accounts never take a lock when posting; their balance is the sum
+ * of lines plus snapshots. `locked` accounts (wallets, credit limits) take the
+ * row lock and are checked in the same transaction.
+ */
+export type BalanceMode = 'derived' | 'locked'
+
+export type JournalStatus = 'pending' | 'posted' | 'reversed'
+export type PeriodStatus = 'open' | 'closed'
+
+export interface Account {
+  readonly id: string
+  readonly tenantId: string
+  readonly code: string
+  readonly name: string
+  readonly type: AccountType
+  readonly normalBalance: NormalBalance
+  /** Null means the account accepts more than one currency. */
+  readonly currency: string | null
+  readonly parentId: string | null
+  readonly postable: boolean
+  readonly balanceMode: BalanceMode
+}
+
+export interface LedgerPeriod {
+  readonly id: string
+  readonly tenantId: string
+  /** Inclusive `YYYY-MM-DD` bounds. */
+  readonly startsOn: string
+  readonly endsOn: string
+  readonly status: PeriodStatus
+  readonly closedAt: string | null
+  readonly closedBy: string | null
+}
+
+export interface CreatePeriodInput {
+  readonly startsOn: string
+  readonly endsOn: string
+}
+
+export interface JournalLineInput {
+  readonly accountId: string
+  /** Signed minor units. A debit is positive, a credit negative. */
+  readonly amount: Money
+  readonly memo?: string
+}
+
+export interface JournalSource {
+  readonly type: string
+  readonly id: string
+}
+
+/**
+ * One leg of a versioned posting rule. `amount` is a magnitude: the rule's
+ * `direction` decides the sign, so a rule never smuggles a negative debit.
+ */
+export interface RuleLineInput {
+  readonly accountId: string
+  readonly direction: 'debit' | 'credit'
+  readonly amount: Money
+}
+
+/**
+ * A posting rule is data resolved by the caller (usually a document module):
+ * `(documentType, taxCode, role) → (account, direction)`. The ledger stores
+ * `id` + `version` on the journal, so a later rule change never alters
+ * history. The ledger knows nothing about document types.
+ */
+export interface PostingRule {
+  readonly id: string
+  readonly version: number
+  readonly lines: readonly RuleLineInput[]
+}
+
+/** Turn rule legs into signed journal lines. Balance is still asserted by `post`. */
+export function buildLinesFromRules(rule: PostingRule): JournalLineInput[] {
+  if (!Number.isInteger(rule.version) || rule.version < 1) {
+    throw invalidInput(`Posting rule ${rule.id} has an invalid version: ${rule.version}.`, {
+      ruleId: rule.id,
+      version: rule.version,
+    })
+  }
+  return rule.lines.map((line, index) => {
+    if (line.amount.isZero()) {
+      throw invalidInput(`Posting rule ${rule.id} line ${index} is zero.`, {
+        ruleId: rule.id,
+        index,
+        accountId: line.accountId,
+      })
+    }
+    const magnitude = line.amount.abs()
+    return {
+      accountId: line.accountId,
+      amount: line.direction === 'debit' ? magnitude : magnitude.negate(),
+    }
+  })
+}
+
+export interface PostJournalInput {
+  /** The accounting date, `YYYY-MM-DD`, used to pick the period. */
+  readonly occurredOn: string
+  readonly currency: string
+  /**
+   * The lines to post. Omit when `rule` is given — lines are then built from
+   * the rule. Exactly one of `lines`/`rule` must produce the journal.
+   */
+  readonly lines?: readonly JournalLineInput[]
+  /** Versioned posting rule that produces the lines. Stored on the journal. */
+  readonly rule?: PostingRule
+  readonly source?: JournalSource
+  readonly idempotencyKey: string
+  readonly series?: string
+  readonly memo?: string
+  /** FX rate used, stored verbatim as a decimal string. */
+  readonly rate?: string
+}
+
+export interface Journal {
+  readonly id: string
+  readonly tenantId: string
+  readonly number: string
+  readonly series: string
+  readonly currency: string
+  readonly occurredOn: string
+  readonly periodId: string
+  readonly status: JournalStatus
+  readonly reversalOf: string | null
+  readonly rate: string | null
+  readonly source: JournalSource | null
+  readonly postedAt: string
+  readonly postedBy: string
+  readonly ruleId: string | null
+  readonly ruleVersion: number | null
+}
+
+export interface AccountBalance {
+  readonly accountId: string
+  readonly currency: string
+  readonly amount: string
+}
+
+export interface TrialBalanceRow {
+  readonly accountId: string
+  readonly code: string
+  readonly name: string
+  readonly type: AccountType
+  readonly currency: string
+  /** Minor units as a string; debit side of the signed balance. */
+  readonly debit: string
+  /** Minor units as a string; credit side of the signed balance. */
+  readonly credit: string
+}

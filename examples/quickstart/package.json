@@ -1,0 +1,24 @@
+{
+  "name": "@pimacore/example-quickstart",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pimacore": "workspace:*",
+    "@pimacore/core": "workspace:*",
+    "@pimacore/storage": "workspace:*",
+    "@pimacore/ledger": "workspace:*",
+    "@pimacore/parties": "workspace:*",
+    "@pimacore/catalog": "workspace:*",
+    "@pimacore/documents": "workspace:*",
+    "@pimacore/payments": "workspace:*",
+    "@pimacore/approvals": "workspace:*",
+    "@pimacore/settings": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "catalog:"
+  }
+}

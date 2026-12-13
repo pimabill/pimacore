@@ -1,0 +1,19 @@
+{
+  "name": "period-close-and-reopen",
+  "currency": "USD",
+  "steps": [
+    {
+      "op": "post",
+      "key": "jan-sale",
+      "lines": [{ "account": "1100", "debit": 10000 }, { "account": "4000", "credit": 10000 }]
+    },
+    { "op": "close-period", "period": "2026" },
+    { "op": "reopen-period", "period": "2026" },
+    {
+      "op": "post",
+      "key": "late-sale",
+      "lines": [{ "account": "1100", "debit": 5000 }, { "account": "4000", "credit": 5000 }]
+    }
+  ],
+  "expect": { "balances": { "1100": 15000, "4000": -15000 }, "journals": 2 }
+}

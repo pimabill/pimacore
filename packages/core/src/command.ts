@@ -1,0 +1,157 @@
+import { withSavepoint } from './atomic'
+import { assertPermission, type Ctx } from './ctx'
+import { ErpError, knownErrorCodes } from './errors'
+import type { ModuleRuntime } from './module'
+import type { AuditAppendInput, OutboxAppendInput } from './ports'
+import type { Schema } from './schema-builder'
+
+/**
+ * Commands and queries. A command is the only way a module
+ * mutates state: the kernel pipeline runs the permission check, input
+ * validation, the handler, audit and event dispatch, in that order, inside
+ * one savepoint. A command that records no audit entry, and does not
+ * declare itself unchanged, fails: every change is audited by construction.
+ */
+
+const OPERATION_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/
+
+/** What a command handler can do besides its own SQL. */
+export interface CommandContext {
+  readonly ctx: Ctx
+  readonly runtime: ModuleRuntime
+  /** Record an audit entry. Entries are written in order once the handler succeeds. */
+  audit(entry: AuditAppendInput): void
+  /** Emit a domain event. Events go to the outbox, after audit, once the handler succeeds. */
+  emit(event: OutboxAppendInput): void
+  /**
+   * Declare that this invocation wrote nothing (an idempotent replay, a
+   * no-op transition). The only legitimate way to finish without audit.
+   */
+  unchanged(reason: string): void
+}
+
+export interface QueryContext {
+  readonly ctx: Ctx
+  readonly runtime: ModuleRuntime
+}
+
+interface OperationBase<I> {
+  /** `module.action`, e.g. `ledger.journal.post`. Unique across installed modules. */
+  readonly name: string
+  /** Checked on public calls; internal calls between modules skip it. Must be declared by a module. */
+  readonly permission: string
+  readonly input: Schema<I>
+  /** One sentence for `describe()`, generated docs and agents. */
+  readonly description: string
+}
+
+// `handler` is declared as a method, not a function-typed property, so a
+// typed `CommandDef<{ by: number }, number>` is assignable to the erased
+// `OperationDef` that manifests list. That is sound here because the
+// pipeline only ever calls a handler with the output of its own `input`
+// schema.
+export interface CommandDef<I = unknown, O = unknown> extends OperationBase<I> {
+  readonly kind: 'command'
+  handler(cx: CommandContext, input: I): Promise<O>
+}
+
+export interface QueryDef<I = unknown, O = unknown> extends OperationBase<I> {
+  readonly kind: 'query'
+  handler(cx: QueryContext, input: I): Promise<O>
+}
+
+export type OperationDef<I = unknown, O = unknown> = CommandDef<I, O> | QueryDef<I, O>
+
+function assertName(name: string): void {
+  if (!OPERATION_NAME.test(name)) {
+    throw new ErpError({
+      code: knownErrorCodes.MODULE_INVALID,
+      message: `Operation name ${JSON.stringify(name)} is not of the form module.action.`,
+      fix: 'Name operations in lower snake case segments, e.g. ledger.journal.post.',
+    })
+  }
+}
+
+export function defineCommand<I, O>(def: Omit<CommandDef<I, O>, 'kind'>): CommandDef<I, O> {
+  assertName(def.name)
+  return Object.freeze({ ...def, kind: 'command' as const })
+}
+
+export function defineQuery<I, O>(def: Omit<QueryDef<I, O>, 'kind'>): QueryDef<I, O> {
+  assertName(def.name)
+  return Object.freeze({ ...def, kind: 'query' as const })
+}
+
+export interface RunOptions {
+  /** Internal call from another module: skip the permission check. */
+  readonly trusted: boolean
+}
+
+/**
+ * The kernel pipeline. `registered` holds every operation an installed
+ * module declared, so an operation missing from its manifest (and therefore
+ * from `describe()`) cannot run.
+ */
+export async function runOperation<I, O>(
+  runtime: ModuleRuntime,
+  registered: ReadonlySet<OperationDef>,
+  def: OperationDef<I, O>,
+  ctx: Ctx,
+  rawInput: unknown,
+  options: RunOptions,
+): Promise<O> {
+  if (!registered.has(def as OperationDef)) {
+    throw new ErpError({
+      code: knownErrorCodes.MODULE_INVALID,
+      message: `Operation ${def.name} is not declared by any installed module.`,
+      fix: 'List the command or query in its module manifest (commands/queries) so the kernel and describe() know it.',
+      details: { operation: def.name },
+    })
+  }
+  if (!options.trusted) assertPermission(ctx, def.permission)
+  const input = def.input.parse(rawInput)
+
+  if (def.kind === 'query') return def.handler({ ctx, runtime }, input)
+
+  const { executor } = await runtime.resolveDb(ctx)
+  return withSavepoint(executor, async () => {
+    const audits: AuditAppendInput[] = []
+    const events: OutboxAppendInput[] = []
+    let unchangedReason: string | undefined
+    const result = await def.handler(
+      {
+        ctx,
+        runtime,
+        audit: (entry) => {
+          audits.push(entry)
+        },
+        emit: (event) => {
+          events.push(event)
+        },
+        unchanged: (reason) => {
+          unchangedReason = reason
+        },
+      },
+      input,
+    )
+    if (unchangedReason !== undefined && (audits.length > 0 || events.length > 0)) {
+      throw new ErpError({
+        code: knownErrorCodes.MODULE_INVALID,
+        message: `Command ${def.name} declared itself unchanged (${unchangedReason}) but recorded audit or events.`,
+        fix: 'Call cx.unchanged only on paths that write nothing.',
+        details: { operation: def.name },
+      })
+    }
+    if (audits.length === 0 && unchangedReason === undefined) {
+      throw new ErpError({
+        code: knownErrorCodes.MODULE_INVALID,
+        message: `Command ${def.name} completed without recording an audit entry.`,
+        fix: 'Call cx.audit(...) for the change the command makes, or cx.unchanged(reason) on a path that writes nothing.',
+        details: { operation: def.name },
+      })
+    }
+    for (const entry of audits) await runtime.audit(ctx, entry)
+    for (const event of events) await runtime.outbox(ctx, event)
+    return result
+  })
+}

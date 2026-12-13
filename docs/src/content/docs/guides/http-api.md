@@ -112,4 +112,4 @@ CORS, rate limiting and request logging belong to your framework's middleware.
 
 ## Call it from TypeScript
 
-[`@pimacore/client`](/pimacore/guides/client/) calls this API with operation names, inputs and results typed, `Money` rebuilt, and errors thrown as `ErpError`.
+[`@pimacore/client`](../client/) calls this API with operation names, inputs and results typed, `Money` rebuilt, and errors thrown as `ErpError`.

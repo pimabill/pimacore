@@ -169,6 +169,20 @@ export class Money {
     )
   }
 
+  /**
+   * Multiply by an exact decimal, such as a quantity of `'2.5'`, rounding once
+   * to minor units. `Money.of(1999n, 'USD').timesDecimal('3')` is 59.97.
+   */
+  timesDecimal(factor: string, mode: RoundingMode = 'half-up'): Money {
+    const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(factor)
+    if (match === null) {
+      throw invalidInput(`Not an exact decimal: ${JSON.stringify(factor)}`)
+    }
+    const fraction = match[3] ?? ''
+    const numerator = BigInt(`${match[1] ?? ''}${match[2] ?? '0'}${fraction}`)
+    return this.mulDiv(numerator, 10n ** BigInt(fraction.length), mode)
+  }
+
   negate(): Money {
     return new Money(-this.amount, this.currency, this.exponent)
   }

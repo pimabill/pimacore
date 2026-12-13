@@ -172,6 +172,27 @@
       "operationId: function",
       "statusForCode: function"
     ],
+    "@pimacore/invoice": [
+      "classic: object",
+      "compileTemplate: function",
+      "computeInvoice: function",
+      "createInvoiceDraft: function",
+      "defaultInvoiceLabels: object",
+      "defineTheme: function",
+      "draftFromDocument: function",
+      "draftToRequest: function",
+      "escapeHtml: function",
+      "html: function",
+      "invoiceDraftReducer: function",
+      "invoiceView: function",
+      "isSafeHtml: function",
+      "modern: object",
+      "partyBlock: function",
+      "raw: function",
+      "renderInvoice: function",
+      "themeCss: function",
+      "themes: object"
+    ],
     "@pimacore/ledger": [
       "ACCOUNT_TYPES: object",
       "CURRENCY_SEED: object",
@@ -384,7 +405,23 @@
       "toNullableIso: function",
       "toNullableString: function"
     ],
-    "@pimacore/testing": ["parseVector: function", "readVectors: function", "runVector: function"]
+    "@pimacore/testing": ["parseVector: function", "readVectors: function", "runVector: function"],
+    "@pimacore/ui-core": [
+      "addDays: function",
+      "agingTable: function",
+      "balanceSheetRows: function",
+      "defaultStatementLabels: object",
+      "formatDate: function",
+      "formatMinor: function",
+      "formatMoney: function",
+      "operationKey: function",
+      "operationMutation: function",
+      "operationQuery: function",
+      "parseMoney: function",
+      "pimacoreKey: object",
+      "profitAndLossRows: function",
+      "today: function"
+    ]
   },
   "operations": [
     {

@@ -18,6 +18,8 @@ const packages = [
   'settings',
   'http',
   'client',
+  'ui-core',
+  'invoice',
   'testing',
   'test-kit',
   'pimacore',

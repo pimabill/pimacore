@@ -36,6 +36,8 @@
       "@pimacore/settings": ["packages/settings/src/index.ts"],
       "@pimacore/http": ["packages/http/src/index.ts"],
       "@pimacore/client": ["packages/client/src/index.ts"],
+      "@pimacore/ui-core": ["packages/ui-core/src/index.ts"],
+      "@pimacore/invoice": ["packages/invoice/src/index.ts"],
       "@pimacore/testing": ["packages/testing/src/index.ts"],
       "@pimacore/test-kit": ["packages/test-kit/src/index.ts"]
     }

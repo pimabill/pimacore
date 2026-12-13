@@ -41,6 +41,16 @@ describe('Money', () => {
     expect(divideRound(-5n, 2n, 'floor')).toBe(-3n)
   })
 
+  it('multiplies by an exact decimal, rounding once', () => {
+    expect(Money.of(1999n, 'USD').timesDecimal('3').amount).toBe(5997n)
+    expect(Money.of(1999n, 'USD').timesDecimal('2.5').amount).toBe(4998n)
+    expect(Money.of(333n, 'USD').timesDecimal('0.333').amount).toBe(111n)
+    expect(Money.of(1000n, 'USD').timesDecimal('-1.5').amount).toBe(-1500n)
+    expect(Money.of(5n, 'USD').timesDecimal('0.5', 'half-even').amount).toBe(2n)
+    expect(() => Money.of(1n, 'USD').timesDecimal('1e3')).toThrow(ErpError)
+    expect(() => Money.of(1n, 'USD').timesDecimal('0.1 ')).toThrow(ErpError)
+  })
+
   it('allocates without losing or inventing a minor unit', () => {
     const parts = Money.of(100n, 'USD').allocate([1n, 1n, 1n])
     expect(parts.map((part) => part.amount)).toEqual([34n, 33n, 33n])

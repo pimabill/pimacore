@@ -48,7 +48,7 @@ export interface CallOptions {
 }
 
 /** Operations whose input has no required field may be called without one. */
-type RunArgs<I> =
+export type RunArgs<I> =
   Record<never, never> extends I
     ? [input?: I, options?: CallOptions]
     : [input: I, options?: CallOptions]

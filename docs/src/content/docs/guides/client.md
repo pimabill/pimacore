@@ -3,7 +3,7 @@ title: Typed client
 description: Call a PimaCore HTTP API from the browser or another service, with operation names, inputs and results typed end to end.
 ---
 
-`@pimacore/client` calls the [HTTP API](/pimacore/guides/http-api/) from a browser, a mobile app or another service. Names, inputs and results are typed from the operations themselves, so a renamed field shows up as a compile error, not a runtime surprise. It has no runtime dependencies beyond `@pimacore/core` and uses the platform's `fetch`.
+`@pimacore/client` calls the [HTTP API](../http-api/) from a browser, a mobile app or another service. Names, inputs and results are typed from the operations themselves, so a renamed field shows up as a compile error, not a runtime surprise. It has no runtime dependencies beyond `@pimacore/core` and uses the platform's `fetch`.
 
 ```bash
 pnpm add @pimacore/client

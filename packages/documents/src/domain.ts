@@ -126,9 +126,7 @@ export function lineAmountMinor(quantity: string, unitPrice: Money): bigint {
       },
     )
   }
-  const fraction = match[2] ?? ''
-  const numerator = BigInt(`${match[1] ?? '0'}${fraction}`)
-  return divideRound(unitPrice.amount * numerator, 10n ** BigInt(fraction.length), 'half-up')
+  return unitPrice.timesDecimal(quantity, 'half-up').amount
 }
 
 /** Tax on an amount at a rate in basis points, rounded half-up. */

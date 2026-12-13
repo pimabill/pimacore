@@ -21,6 +21,8 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/settings` | `settings()`: typed tenant settings |
 | `@pimacore/http` | `createHttpHandler`: every public operation over HTTP on web-standard `Request`/`Response`, with an OpenAPI 3.1 document |
 | `@pimacore/client` | `createClient`: a typed client for the HTTP API, for browsers and other services. Results arrive with `Money` rebuilt and errors as `ErpError` |
+| `@pimacore/ui-core` | Exact money formatting and parsing, calendar dates, TanStack Query options, statements and aging as table rows. Framework-free |
+| `@pimacore/invoice` | Invoice builder with live totals that match the server, and a renderer from documents to themeable HTML with built-in and custom templates |
 | `@pimacore/testing` | JSON vector runner and the conformance suite, for adapters and packs |
 
 ## Module dependencies

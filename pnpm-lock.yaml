@@ -488,6 +488,46 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0(@scalar/openapi-types@0.9.10)
 
+  packages/invoice:
+    dependencies:
+      '@pimacore/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pimacore/ui-core':
+        specifier: workspace:*
+        version: link:../ui-core
+    devDependencies:
+      '@pimacore/approvals':
+        specifier: workspace:*
+        version: link:../approvals
+      '@pimacore/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@pimacore/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@pimacore/client':
+        specifier: workspace:*
+        version: link:../client
+      '@pimacore/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@pimacore/http':
+        specifier: workspace:*
+        version: link:../http
+      '@pimacore/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@pimacore/parties':
+        specifier: workspace:*
+        version: link:../parties
+      '@pimacore/test-kit':
+        specifier: workspace:*
+        version: link:../test-kit
+      pimacore:
+        specifier: workspace:*
+        version: link:../pimacore
+
   packages/ledger:
     dependencies:
       '@pimacore/audit':
@@ -677,6 +717,40 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/ui-core:
+    dependencies:
+      '@pimacore/client':
+        specifier: workspace:*
+        version: link:../client
+      '@pimacore/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@pimacore/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@pimacore/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@pimacore/http':
+        specifier: workspace:*
+        version: link:../http
+      '@pimacore/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@pimacore/parties':
+        specifier: workspace:*
+        version: link:../parties
+      '@pimacore/test-kit':
+        specifier: workspace:*
+        version: link:../test-kit
+      '@tanstack/query-core':
+        specifier: ^5.108.7
+        version: 5.108.7
+      pimacore:
+        specifier: workspace:*
+        version: link:../pimacore
 
 packages:
 
@@ -2021,6 +2095,9 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -5285,6 +5362,8 @@ snapshots:
   '@sindresorhus/is@4.6.0': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@tanstack/query-core@5.108.7': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:

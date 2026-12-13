@@ -1,0 +1,73 @@
+{
+  "name": "@pimacore/invoice",
+  "version": "0.0.0",
+  "description": "Build invoices with live, exact totals, and render any PimaCore document to themeable HTML from built-in or your own templates",
+  "keywords": [
+    "typescript",
+    "invoice",
+    "invoicing",
+    "billing",
+    "pdf",
+    "template",
+    "html",
+    "theme",
+    "accounting"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://pimabill.github.io/pimacore",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pimabill/pimacore.git",
+    "directory": "packages/invoice"
+  },
+  "bugs": {
+    "url": "https://github.com/pimabill/pimacore/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pimacore/core": "workspace:*",
+    "@pimacore/ui-core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@pimacore/audit": "workspace:*",
+    "@pimacore/approvals": "workspace:*",
+    "@pimacore/catalog": "workspace:*",
+    "@pimacore/client": "workspace:*",
+    "@pimacore/documents": "workspace:*",
+    "@pimacore/http": "workspace:*",
+    "@pimacore/ledger": "workspace:*",
+    "@pimacore/parties": "workspace:*",
+    "@pimacore/test-kit": "workspace:*",
+    "pimacore": "workspace:*"
+  }
+}

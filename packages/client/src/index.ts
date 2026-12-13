@@ -14,5 +14,6 @@ export {
   type OperationName,
   type OutputOf,
   type PimaCoreClient,
+  type RunArgs,
 } from './client'
 export { encode, revive, type Wire } from './wire'

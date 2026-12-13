@@ -27,6 +27,8 @@ const apiPackages = [
   'fields',
   'http',
   'client',
+  'ui-core',
+  'invoice',
   'testing',
 ]
 
@@ -112,6 +114,8 @@ export default defineConfig({
             { label: 'Financial reports', slug: 'guides/reports' },
             { label: 'HTTP API', slug: 'guides/http-api' },
             { label: 'Typed client', slug: 'guides/client' },
+            { label: 'Building interfaces', slug: 'guides/ui-core' },
+            { label: 'Invoice builder and templates', slug: 'guides/invoices' },
             { label: 'Using Prisma', slug: 'guides/prisma' },
             { label: 'Writing an adapter', slug: 'guides/writing-an-adapter' },
             { label: 'Working with AI agents', slug: 'guides/ai-agents' },

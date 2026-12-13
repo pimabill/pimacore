@@ -24,6 +24,20 @@ import { singleTenant } from 'pimacore'
 const erp = await createErp({ db, modules, tenancy: singleTenant(db, 't_acme') })
 ```
 
+## In a schema of their own
+
+To keep PimaCore's tables apart from your application's (for example, out of reach of `prisma migrate`), put them in a named schema: a PostgreSQL schema, a MySQL database on the same server, or an attached SQLite database. Statements are schema-qualified, so PimaCore still writes inside your transaction.
+
+```ts
+import { createErp, inSchema } from 'pimacore'
+
+await client.query('create schema if not exists pimacore')
+const erp = await createErp({ db, modules, tenancy: inSchema(db, 'pimacore') })
+await erp.migrate('pimacore')
+```
+
+Tenants still share the tables, separated by `tenant_id`.
+
 ## Your own placement
 
 Implement a `TenantRouter` to place tenants however you like. Placement is data on the tenant record, so a mixed fleet works:

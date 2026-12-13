@@ -296,9 +296,12 @@ export function createTableSql(
   options: CompileOptions = {},
 ): string {
   const base = compileKysely(engine)
-  const db = options.schema === undefined ? base : base.withSchema(options.schema)
   const guards = options.guards ?? true
-  let builder = db.schema.createTable(def.name)
+  // SQLite foreign keys cannot name another database: inside an attached
+  // database only the table itself is qualified, and references stay local.
+  const sqliteSchema = engine === 'sqlite' && options.schema !== undefined
+  const db = options.schema === undefined || sqliteSchema ? base : base.withSchema(options.schema)
+  let builder = db.schema.createTable(sqliteSchema ? qualified(options.schema, def.name) : def.name)
   if (options.ifNotExists ?? true) builder = builder.ifNotExists()
   for (const column of def.columns) {
     const type = columnTypeSql(column.kind, engine)
@@ -346,6 +349,19 @@ export function createIndexSql(
   engine: Engine,
   options: CompileOptions = {},
 ): string {
+  const columns = index.columns.map((column) => {
+    const prefix = engine === 'mysql' || engine === 'mariadb' ? index.prefix?.[column] : undefined
+    return prefix === undefined
+      ? sql.id(column)
+      : sql`${sql.id(column)}(${sql.raw(String(prefix))})`
+  })
+  if (engine === 'sqlite' && options.schema !== undefined) {
+    // SQLite qualifies the index name, never the table: the index always
+    // lives in its table's database.
+    return sql`create ${sql.raw(index.unique ? 'unique ' : '')}index if not exists ${sql.id(options.schema, index.name)} on ${sql.id(def.name)} (${sql.join(columns)})`.compile(
+      compileKysely(engine),
+    ).sql
+  }
   const base = compileKysely(engine)
   const db = options.schema === undefined ? base : base.withSchema(options.schema)
   let builder = db.schema.createIndex(index.name).on(qualified(options.schema, def.name))
@@ -353,10 +369,6 @@ export function createIndexSql(
   // already-exists errors so re-runs stay resumable there.
   if (engine !== 'mysql' && engine !== 'mariadb') builder = builder.ifNotExists()
   if (index.unique) builder = builder.unique()
-  const columns = index.columns.map((column) => {
-    const prefix = engine === 'mysql' || engine === 'mariadb' ? index.prefix?.[column] : undefined
-    return prefix === undefined ? column : sql`${sql.id(column)}(${sql.raw(String(prefix))})`
-  })
   builder = builder.columns(columns as never)
   return builder.compile().sql
 }
@@ -367,13 +379,15 @@ export function dropIndexSql(
   engine: Engine,
   options: CompileOptions = {},
 ): string {
-  const base = compileKysely(engine)
-  const db = options.schema === undefined ? base : base.withSchema(options.schema)
-  return db.schema
-    .dropIndex(index.name)
-    .on(qualified(options.schema, def.name))
-    .ifExists()
-    .compile().sql
+  const name = (...parts: string[]) =>
+    options.schema === undefined ? sql.id(...parts) : sql.id(options.schema, ...parts)
+  // PostgreSQL and SQLite name the index alone (it lives in its table's
+  // schema). MySQL names the table and has no DROP INDEX IF EXISTS.
+  const statement =
+    engine === 'mysql' || engine === 'mariadb'
+      ? sql`drop index ${sql.id(index.name)} on ${name(def.name)}`
+      : sql`drop index if exists ${name(index.name)}`
+  return statement.compile(compileKysely(engine)).sql
 }
 
 export function dropTableSql(def: TableDef, engine: Engine, options: CompileOptions = {}): string {
@@ -407,21 +421,26 @@ export function tableMigrations(
   def: TableDef,
   options: TableMigrationOptions = {},
 ): readonly MigrationStep[] {
-  const schemaOption = options.schema === undefined ? {} : { schema: options.schema }
+  // A schema fixed here wins; otherwise the runner's schema (if any) applies.
+  const schemaOf = (compileSchema: string | undefined) => {
+    const schema = options.schema ?? compileSchema
+    return schema === undefined ? {} : { schema }
+  }
   const steps: MigrationStep[] = [
     {
       id: `${def.name}.create`,
-      compile: (kind, { guards }) => ({
-        up: createTableSql(def, ENGINE_FOR_KIND[kind], { ...schemaOption, guards }),
-        down: dropTableSql(def, ENGINE_FOR_KIND[kind], schemaOption),
+      compile: (kind, { guards, schema }) => ({
+        up: createTableSql(def, ENGINE_FOR_KIND[kind], { ...schemaOf(schema), guards }),
+        down: dropTableSql(def, ENGINE_FOR_KIND[kind], schemaOf(schema)),
       }),
     },
   ]
   const indexStep = (index: IndexDef, label: 'unique' | 'index'): MigrationStep => ({
     id: `${def.name}.${label}.${index.name}`,
-    compile: (kind) => ({
-      up: createIndexSql(def, index, ENGINE_FOR_KIND[kind], schemaOption),
-      down: dropIndexSql(def, index, ENGINE_FOR_KIND[kind], schemaOption),
+    droppedWith: `${def.name}.create`,
+    compile: (kind, { schema }) => ({
+      up: createIndexSql(def, index, ENGINE_FOR_KIND[kind], schemaOf(schema)),
+      down: dropIndexSql(def, index, ENGINE_FOR_KIND[kind], schemaOf(schema)),
     }),
   })
   for (const index of def.uniques) steps.push(indexStep(index, 'unique'))

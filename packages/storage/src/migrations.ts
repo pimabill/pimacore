@@ -84,8 +84,19 @@ export function stepChecksum(
   kind: DialectKind,
   options: MigrationCompileOptions = FULL_PROFILE,
 ): string {
-  const sqlText = stepSql(step, kind, 'up', options) ?? ''
+  // The schema only qualifies names: the same step in another schema is the same step.
+  const sqlText = stepSql(step, kind, 'up', { guards: options.guards }) ?? ''
   return createHash('sha256').update(`${step.id}\n${sqlText}`, 'utf8').digest('hex')
+}
+
+/** A raw SQL step cannot be qualified, so it would run in the default schema. */
+function assertPlaceable(step: MigrationStep, schema: string | undefined): void {
+  if (schema === undefined || step.compile !== undefined) return
+  throw migrationFailed(
+    `Migration ${step.id} is raw SQL and cannot be placed in schema ${schema}.`,
+    'Define the step with compile (tableMigrations, or compile(kind, { schema })) so it can be qualified with the schema.',
+    { step: step.id, schema },
+  )
 }
 
 function migrationFailed(
@@ -162,7 +173,10 @@ export async function runMigrations(
 ): Promise<MigrationReport> {
   const kind = dialectKindOf(engine)
   const clock = options.clock ?? systemClock
-  const profile: MigrationCompileOptions = { guards: options.guards ?? true }
+  const profile: MigrationCompileOptions = {
+    guards: options.guards ?? true,
+    ...(options.schema === undefined ? {} : { schema: options.schema }),
+  }
   await ensureVersionTable(executor, engine, options.schema)
   const applied = await readApplied(executor, engine, options.schema)
   const db = createKysely<MigrationsDatabase>(executor, engine, options.schema)
@@ -186,6 +200,7 @@ export async function runMigrations(
       continue
     }
     checkCapabilities(step, engine)
+    assertPlaceable(step, options.schema)
     const sqlText = stepSql(step, kind, 'up', profile)
     if (sqlText === undefined) {
       throw migrationFailed(
@@ -212,15 +227,26 @@ export async function rollbackMigrations(
   options: MigrationOptions = {},
 ): Promise<MigrationReport> {
   const kind = dialectKindOf(engine)
-  const profile: MigrationCompileOptions = { guards: options.guards ?? true }
+  const profile: MigrationCompileOptions = {
+    guards: options.guards ?? true,
+    ...(options.schema === undefined ? {} : { schema: options.schema }),
+  }
   await ensureVersionTable(executor, engine, options.schema)
   const applied = await readApplied(executor, engine, options.schema)
   const db = createKysely<MigrationsDatabase>(executor, engine, options.schema)
 
   const rolledBack: string[] = []
   const notRolledBack: string[] = []
+  const rollingBack = new Set(steps.filter((step) => applied.has(step.id)).map((step) => step.id))
   for (const step of [...steps].reverse()) {
     if (!applied.has(step.id)) continue
+    if (step.droppedWith !== undefined && rollingBack.has(step.droppedWith)) {
+      // Removed by that step's own rollback (an index goes with its table).
+      await db.deleteFrom('pimacore_migrations').where('id', '=', step.id).execute()
+      rolledBack.push(step.id)
+      continue
+    }
+    assertPlaceable(step, options.schema)
     const sqlText = stepSql(step, kind, 'down', profile)
     if (sqlText === undefined) {
       throw migrationFailed(

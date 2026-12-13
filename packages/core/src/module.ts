@@ -22,6 +22,11 @@ export interface MenuItem {
 export interface MigrationCompileOptions {
   /** False for the guardless profile: no foreign keys or check constraints. */
   readonly guards: boolean
+  /**
+   * Qualify every table with this schema (PostgreSQL schema, MySQL database,
+   * SQLite attached database). Set when migrating into a named schema.
+   */
+  readonly schema?: string
 }
 
 export interface MigrationStep {
@@ -39,6 +44,12 @@ export interface MigrationStep {
   /** Per-dialect reverse SQL. Takes precedence over `down`. */
   readonly downByDialect?: Partial<Record<DialectKind, string>>
   readonly irreversibleReason?: string
+  /**
+   * The id of a step whose rollback also removes what this one created, as
+   * dropping a table removes its indexes. Rollback skips this step's own
+   * reverse SQL when that step is rolled back in the same run.
+   */
+  readonly droppedWith?: string
   /** Capabilities this step needs. The runner fails with a clear error when one is absent. */
   readonly requires?: readonly CapabilityName[]
   /**

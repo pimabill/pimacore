@@ -2,7 +2,6 @@ import type { DialectKind, MigrationStep } from '@pimacore/core'
 import {
   col,
   compileOnlyKysely,
-  dialectKindOf,
   type Engine,
   sql,
   type TableDef,
@@ -177,13 +176,14 @@ function inlineParameters(sqlText: string, params: readonly unknown[], engine: E
  * without parameters). MySQL has no `ON CONFLICT`, so its compiled statement
  * is rewritten to `INSERT IGNORE` — the exact transform is asserted in tests.
  */
-export function currencySeedSql(engine: Engine): string {
+export function currencySeedSql(engine: Engine, schema?: string): string {
   const rows: LedgerCurrencyRowShape[] = CURRENCY_SEED.map(([code, exponent, name]) => ({
     code,
     exponent: BigInt(exponent),
     name,
   }))
-  const compiled = compileOnlyKysely<LedgerCurrencyDatabase>(engine)
+  const base = compileOnlyKysely<LedgerCurrencyDatabase>(engine)
+  const compiled = (schema === undefined ? base : base.withSchema(schema))
     .insertInto('ledger_currency')
     .values(rows)
     .onConflict((oc) => oc.doNothing())
@@ -198,26 +198,27 @@ export function currencySeedSql(engine: Engine): string {
   return out
 }
 
-function currencySeedDeleteSql(engine: Engine): string {
-  return compileOnlyKysely<LedgerCurrencyDatabase>(engine).deleteFrom('ledger_currency').compile()
-    .sql
+function currencySeedDeleteSql(engine: Engine, schema?: string): string {
+  const base = compileOnlyKysely<LedgerCurrencyDatabase>(engine)
+  return (schema === undefined ? base : base.withSchema(schema))
+    .deleteFrom('ledger_currency')
+    .compile().sql
 }
 
 /** Seed/reference step that follows the `ledger_currency` create step. */
 export function currencySeedMigrations(): readonly MigrationStep[] {
-  const upByDialect: Partial<Record<DialectKind, string>> = {}
-  const downByDialect: Partial<Record<DialectKind, string>> = {}
-  for (const engine of ['postgres', 'mysql', 'sqlite'] as const) {
-    upByDialect[dialectKindOf(engine)] = currencySeedSql(engine)
-    downByDialect[dialectKindOf(engine)] = currencySeedDeleteSql(engine)
+  const engineOf: Readonly<Record<DialectKind, Engine>> = {
+    postgres: 'postgres',
+    mysql: 'mysql',
+    sqlite: 'sqlite',
   }
   return [
     {
       id: 'ledger_currency.seed',
-      up: upByDialect.postgres ?? '',
-      upByDialect,
-      down: downByDialect.postgres ?? '',
-      downByDialect,
+      compile: (kind, { schema }) => ({
+        up: currencySeedSql(engineOf[kind], schema),
+        down: currencySeedDeleteSql(engineOf[kind], schema),
+      }),
     },
   ]
 }

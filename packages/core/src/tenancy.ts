@@ -75,3 +75,31 @@ export function singleTenant(executor: SqlExecutor, tenantId = 't_default'): Ten
     },
   }
 }
+
+/**
+ * Every tenant in shared tables inside one named schema: a PostgreSQL schema,
+ * a MySQL database on the same server, or an attached SQLite database, next
+ * to your application's own tables. Statements are schema-qualified, so they
+ * run in your transaction like any other. Use it to keep PimaCore's tables
+ * out of tools that manage your own schema, such as `prisma migrate`. Create
+ * the schema first, then run `erp.migrate(schema)`. Relay its outbox with
+ * `createOutboxRelay({ ..., schema })`.
+ */
+export function inSchema(executor: SqlExecutor, schema: string): TenantRouter {
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(schema)) {
+    throw new ErpError({
+      code: knownErrorCodes.INVALID_INPUT,
+      message: `${JSON.stringify(schema)} is not a valid schema name.`,
+      fix: 'Use letters, digits and underscores, starting with a letter or underscore (at most 63 characters).',
+      details: { schema },
+    })
+  }
+  return {
+    async resolve(context: Ctx) {
+      return { tenantId: context.tenantId, executor, schema }
+    },
+    async *list() {
+      // Shared tables: migrations run once for the schema, not per tenant.
+    },
+  }
+}

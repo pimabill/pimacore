@@ -43,6 +43,8 @@ Define tables once with `table`/`col` from `@pimacore/storage`. `tableMigrations
 
 Migration steps are **append-only** once released. The runner checksums every applied step and fails loudly on drift. To change schema, add a step; never edit a shipped one. Each step is exactly one statement and must be resumable on MySQL, where DDL auto-commits. Freeze seed data in the step that introduces it.
 
+Write custom steps with `compile(kind, { guards, schema })` rather than a fixed `up` string, and qualify every table with `schema` when it is set. A host can migrate PimaCore into a named schema, and the runner refuses raw SQL steps there because they cannot be placed. A step whose objects disappear with another step's rollback (an index with its table) sets `droppedWith` to that step's id.
+
 ## 3. Commands and queries
 
 Every state change is a command, run by the kernel pipeline: permission → input validation → handler → audit → events, all inside one savepoint.

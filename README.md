@@ -36,7 +36,7 @@ await withTransaction(pool, async (client) => {
 Every business system rebuilds the same records and money logic, slightly differently and slightly wrong. PimaCore does it once, the way an accountant expects, and keeps the data in your own database.
 
 - **Atomic**: the ledger posts in your transaction. No sidecar service, no two-phase dance.
-- **Portable**: PostgreSQL, MySQL and SQLite behind one contract.
+- **Portable**: PostgreSQL, MySQL and SQLite behind one contract, on Node, Deno and Bun.
 - **Audited**: every change produces an append-only, hash-verified event with an actor. Always.
 - **Tenant-aware**: shared tables, schema-per-tenant or database-per-tenant, with the same code.
 - **Extensible**: packs add capabilities through the same module contract the core uses.

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { ErpError, invalidInput, knownErrorCodes } from '@pimacore/core'
+import { ErpError, invalidInput, knownErrorCodes, sha256Hex } from '@pimacore/core'
 import type {
   AccountType,
   BalanceSheet,
@@ -145,7 +144,7 @@ export function journalRequestHash(input: JournalHashInput): string {
     reversalOf: input.reversalOf,
     lines,
   }
-  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex')
+  return sha256Hex(JSON.stringify(canonical))
 }
 
 /** Net change per account across a journal's lines. */

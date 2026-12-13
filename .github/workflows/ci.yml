@@ -72,3 +72,23 @@ jobs:
       - run: pnpm prisma:generate
       - run: pnpm test
       - run: pnpm build
+
+  runtimes:
+    name: Deno and Bun
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: oven-sh/setup-bun@v2
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @pimacore/integration-runtimes node
+      - run: pnpm --filter @pimacore/integration-runtimes bun
+      - run: pnpm --filter @pimacore/integration-runtimes deno

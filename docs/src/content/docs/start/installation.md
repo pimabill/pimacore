@@ -5,14 +5,16 @@ description: Install PimaCore, connect your database and run the migrations.
 
 ## Requirements
 
-- Node.js 22.13 or later
+- Node.js 22.13 or later, Deno 2, or Bun 1.2 or later
 - PostgreSQL, MySQL 8.4 or SQLite 3.35+
+
+PimaCore uses only web-standard APIs, so it also runs on Cloudflare Workers and other edge runtimes, wherever your database driver does. `@pimacore/client` runs in browsers and React Native.
 
 ## Install
 
 ```bash
-pnpm add pimacore
-# plus the driver you already use: pg, mysql2, better-sqlite3, or node:sqlite (built in)
+pnpm add pimacore      # or: npm i, yarn add, bun add, deno add npm:pimacore
+# plus the driver you already use: pg, mysql2, better-sqlite3, or a built-in SQLite
 ```
 
 `pimacore` is the umbrella package: one import path, and it installs the audit and custom-field modules for you. If you want a smaller dependency graph, depend on the individual `@pimacore/*` packages instead.
@@ -39,7 +41,9 @@ export const erp = await createErp({
 | `pg` (`Pool` or `PoolClient`) | `pgExecutor(client)` |
 | `mysql2` (connection or pool connection) | `mysqlExecutor(connection)` |
 | `better-sqlite3` | `sqliteExecutor(db)` |
-| `node:sqlite` | `nodeSqliteExecutor(db)` |
+| `node:sqlite` (Node and Deno) | `nodeSqliteExecutor(db)` |
+| `bun:sqlite` | `sqliteExecutor(new Database(path, { safeIntegers: true }))` |
+| Prisma 7 | `prismaExecutor(prisma, dialect)`, see [Using Prisma](../../guides/prisma/) |
 
 Any other client works through a small [adapter](../../guides/writing-an-adapter/).
 

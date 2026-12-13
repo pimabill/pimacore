@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto'
 import type { Money } from '@pimacore/core'
+import { sha256Hex } from '@pimacore/core'
 import type { PaymentDirection, PaymentStatus } from './types'
 
 export function statusOf(amountMinor: bigint, allocatedMinor: bigint): PaymentStatus {
@@ -43,5 +43,5 @@ export function allocationLines(
 }
 
 export function requestHash(payload: Readonly<Record<string, string | null>>): string {
-  return createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex')
+  return sha256Hex(JSON.stringify(payload))
 }

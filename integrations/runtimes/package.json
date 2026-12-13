@@ -1,0 +1,16 @@
+{
+  "name": "@pimacore/integration-runtimes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "node": "node --experimental-strip-types --no-warnings src/node.ts",
+    "bun": "bun src/bun.ts",
+    "deno": "deno run --allow-read --allow-env src/deno.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pimacore/client": "workspace:*",
+    "@pimacore/http": "workspace:*",
+    "pimacore": "workspace:*"
+  }
+}

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   type Clock,
   type DialectKind,
@@ -8,6 +7,7 @@ import {
   type MigrationStep,
   type ModuleManifest,
   type SqlExecutor,
+  sha256Hex,
   systemClock,
 } from '@pimacore/core'
 import { capabilitiesFor, dialectKindOf, type Engine } from './capabilities'
@@ -86,7 +86,7 @@ export function stepChecksum(
 ): string {
   // The schema only qualifies names: the same step in another schema is the same step.
   const sqlText = stepSql(step, kind, 'up', { guards: options.guards }) ?? ''
-  return createHash('sha256').update(`${step.id}\n${sqlText}`, 'utf8').digest('hex')
+  return sha256Hex(`${step.id}\n${sqlText}`)
 }
 
 /** A raw SQL step cannot be qualified, so it would run in the default schema. */

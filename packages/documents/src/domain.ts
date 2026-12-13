@@ -1,5 +1,11 @@
-import { createHash } from 'node:crypto'
-import { divideRound, ErpError, invalidInput, knownErrorCodes, type Money } from '@pimacore/core'
+import {
+  divideRound,
+  ErpError,
+  invalidInput,
+  knownErrorCodes,
+  type Money,
+  sha256Hex,
+} from '@pimacore/core'
 import type {
   AgingBucket,
   AgingKind,
@@ -177,7 +183,7 @@ export function canonicalJson(value: unknown): string {
 }
 
 export function requestHash(payload: unknown): string {
-  return createHash('sha256').update(canonicalJson(payload), 'utf8').digest('hex')
+  return sha256Hex(canonicalJson(payload))
 }
 
 /** The documents each aging kind covers. */

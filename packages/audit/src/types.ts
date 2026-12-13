@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { hexToBytes, sha256Hex } from '@pimacore/core'
 
 export type AuditActorType = 'user' | 'system' | 'api_key'
 
@@ -70,7 +70,7 @@ export function hashEvent(input: AuditAppendInput): string {
     at: input.at,
     prevHash: input.prevHash ?? null,
   })
-  return createHash('sha256').update(canonical, 'utf8').digest('hex')
+  return sha256Hex(canonical)
 }
 
 /**
@@ -117,9 +117,7 @@ export function diffChanges(
 
 /** Combine two leaf hashes into their parent. Leaves are raw digest bytes. */
 export function combineHashes(leftHex: string, rightHex: string): string {
-  return createHash('sha256')
-    .update(Buffer.concat([Buffer.from(leftHex, 'hex'), Buffer.from(rightHex, 'hex')]))
-    .digest('hex')
+  return sha256Hex(concatBytes(hexToBytes(leftHex), hexToBytes(rightHex)))
 }
 
 /**
@@ -127,7 +125,7 @@ export function combineHashes(leftHex: string, rightHex: string): string {
  * to the next level unchanged. The empty range roots at sha256('').
  */
 export function merkleRoot(hashes: readonly string[]): string {
-  if (hashes.length === 0) return createHash('sha256').update('', 'utf8').digest('hex')
+  if (hashes.length === 0) return sha256Hex('')
   let level = [...hashes]
   while (level.length > 1) {
     const next: string[] = []
@@ -162,4 +160,11 @@ export interface VerifyResult {
   /** Sequence at which verification first failed (missing, altered, or anchor start). */
   readonly brokenAt?: number
   readonly reason?: string
+}
+
+function concatBytes(left: Uint8Array, right: Uint8Array): Uint8Array {
+  const bytes = new Uint8Array(left.length + right.length)
+  bytes.set(left)
+  bytes.set(right, left.length)
+  return bytes
 }

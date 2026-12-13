@@ -81,8 +81,9 @@ export interface SqliteLikeDatabase {
 }
 
 /**
- * `better-sqlite3` or `node:sqlite`. Call `db.defaultSafeIntegers(true)` (or
- * the per-statement equivalent) so INTEGER stays bigint, not number.
+ * `better-sqlite3`, `bun:sqlite` or `node:sqlite`. Keep INTEGER as bigint,
+ * not number: call `db.defaultSafeIntegers(true)` on `better-sqlite3`, or open
+ * `bun:sqlite` with `{ safeIntegers: true }`.
  */
 export function sqliteExecutor(database: SqliteLikeDatabase): SqlExecutor {
   return {

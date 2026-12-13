@@ -58,6 +58,12 @@
       "listItems: object",
       "updateItem: object"
     ],
+    "@pimacore/client": [
+      "clientErrorCodes: object",
+      "createClient: function",
+      "encode: function",
+      "revive: function"
+    ],
     "@pimacore/core": [
       "CurrencyRegistry: function",
       "DEFAULT_TENANT: string",

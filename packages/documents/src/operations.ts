@@ -10,6 +10,7 @@ import {
   Money,
   newId,
   optionalDep,
+  type PublicOperations,
   SERIES_PATTERN,
   s,
   useDeps,
@@ -1057,3 +1058,8 @@ export const documentsQueries = [
   verifyDocuments,
   agingReportQuery,
 ]
+
+/** The documents module's public operations by name, with their input and result types, for typed clients. */
+export type DocumentsOperations = PublicOperations<
+  (typeof documentsCommands)[number] | (typeof documentsQueries)[number]
+>

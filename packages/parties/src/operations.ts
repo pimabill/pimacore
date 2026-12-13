@@ -1,4 +1,11 @@
-import { defineCommand, defineQuery, invalidInput, newId, s } from '@pimacore/core'
+import {
+  defineCommand,
+  defineQuery,
+  invalidInput,
+  newId,
+  type PublicOperations,
+  s,
+} from '@pimacore/core'
 import { toNullableString } from '@pimacore/storage'
 import {
   PartiesStore,
@@ -304,3 +311,8 @@ export const partyNames = defineQuery({
 })
 
 export const partiesQueries = [getParty, listParties, partyNames] as const
+
+/** The parties module's public operations by name, with their input and result types, for typed clients. */
+export type PartiesOperations = PublicOperations<
+  (typeof partiesCommands)[number] | (typeof partiesQueries)[number]
+>

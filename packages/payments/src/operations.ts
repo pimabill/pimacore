@@ -9,6 +9,7 @@ import {
   Money,
   newId,
   optionalDep,
+  type PublicOperations,
   s,
   useDeps,
 } from '@pimacore/core'
@@ -500,3 +501,11 @@ export const verifyPayments = defineQuery({
 })
 
 export const paymentsQueries = [getPayment, listPayments, listAllocations, verifyPayments]
+
+/** The payments module's public operations by name, with their input and result types, for typed clients. */
+export type PaymentsOperations = PublicOperations<
+  | ReturnType<typeof paymentOperations>['recordPayment']
+  | typeof allocatePayment
+  | typeof unallocatePayment
+  | (typeof paymentsQueries)[number]
+>

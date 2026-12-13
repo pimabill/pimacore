@@ -1,7 +1,7 @@
 import { withSavepoint } from './atomic'
 import { assertPermission, type Ctx } from './ctx'
 import { ErpError, knownErrorCodes } from './errors'
-import type { ModuleRuntime } from './module'
+import type { ModuleRuntime, OperationInput } from './module'
 import type { AuditAppendInput, OutboxAppendInput } from './ports'
 import type { Schema } from './schema-builder'
 
@@ -35,9 +35,9 @@ export interface QueryContext {
   readonly runtime: ModuleRuntime
 }
 
-interface OperationBase<I> {
+interface OperationBase<I, N extends string, X extends boolean> {
   /** `module.action`, e.g. `ledger.journal.post`. Unique across installed modules. */
-  readonly name: string
+  readonly name: N
   /** Checked on public calls; internal calls between modules skip it. Must be declared by a module. */
   readonly permission: string
   readonly input: Schema<I>
@@ -48,7 +48,7 @@ interface OperationBase<I> {
    * (`runtime.runInternal`). A public call is refused, and `describe()`
    * marks it so generated HTTP and agent surfaces leave it out.
    */
-  readonly internal?: boolean
+  readonly internal?: X
 }
 
 // `handler` is declared as a method, not a function-typed property, so a
@@ -56,7 +56,12 @@ interface OperationBase<I> {
 // `OperationDef` that manifests list. That is sound here because the
 // pipeline only ever calls a handler with the output of its own `input`
 // schema.
-export interface CommandDef<I = unknown, O = unknown> extends OperationBase<I> {
+export interface CommandDef<
+  I = unknown,
+  O = unknown,
+  N extends string = string,
+  X extends boolean = boolean,
+> extends OperationBase<I, N, X> {
   readonly kind: 'command'
   /**
    * Only for commands whose sole writes are audit-trail integrity records
@@ -68,12 +73,47 @@ export interface CommandDef<I = unknown, O = unknown> extends OperationBase<I> {
   handler(cx: CommandContext, input: I): Promise<O>
 }
 
-export interface QueryDef<I = unknown, O = unknown> extends OperationBase<I> {
+export interface QueryDef<
+  I = unknown,
+  O = unknown,
+  N extends string = string,
+  X extends boolean = boolean,
+> extends OperationBase<I, N, X> {
   readonly kind: 'query'
   handler(cx: QueryContext, input: I): Promise<O>
 }
 
 export type OperationDef<I = unknown, O = unknown> = CommandDef<I, O> | QueryDef<I, O>
+
+/** One public operation's types, as a client sees them. */
+export interface OperationTypes<K extends 'command' | 'query', I, O> {
+  readonly kind: K
+  /** What a caller passes. */
+  readonly input: OperationInput<I>
+  /** What the operation returns. */
+  readonly output: O
+}
+
+/**
+ * The public operations among `D` (a union of definitions), keyed by name.
+ * Internal operations are left out. Modules export theirs, e.g.
+ * `LedgerOperations`, for typed clients:
+ *
+ * ```ts
+ * export type LedgerOperations = PublicOperations<(typeof ledgerCommands)[number] | (typeof ledgerQueries)[number]>
+ * ```
+ */
+export type PublicOperations<D> = {
+  [Def in D as Def extends { readonly internal?: true }
+    ? never
+    : Def extends { readonly name: infer N extends string }
+      ? N
+      : never]: Def extends CommandDef<infer I, infer O, string, boolean>
+    ? OperationTypes<'command', I, O>
+    : Def extends QueryDef<infer I, infer O, string, boolean>
+      ? OperationTypes<'query', I, O>
+      : never
+}
 
 function assertName(name: string): void {
   if (!OPERATION_NAME.test(name)) {
@@ -85,12 +125,19 @@ function assertName(name: string): void {
   }
 }
 
-export function defineCommand<I, O>(def: Omit<CommandDef<I, O>, 'kind'>): CommandDef<I, O> {
+export function defineCommand<
+  I,
+  O,
+  const N extends string = string,
+  const X extends boolean = false,
+>(def: Omit<CommandDef<I, O, N, X>, 'kind'>): CommandDef<I, O, N, X> {
   assertName(def.name)
   return Object.freeze({ ...def, kind: 'command' as const })
 }
 
-export function defineQuery<I, O>(def: Omit<QueryDef<I, O>, 'kind'>): QueryDef<I, O> {
+export function defineQuery<I, O, const N extends string = string, const X extends boolean = false>(
+  def: Omit<QueryDef<I, O, N, X>, 'kind'>,
+): QueryDef<I, O, N, X> {
   assertName(def.name)
   return Object.freeze({ ...def, kind: 'query' as const })
 }

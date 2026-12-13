@@ -70,6 +70,21 @@ export {
   sqliteExecutor,
 } from '@pimacore/storage'
 
+/**
+ * Every built-in module's public operations by name, with input and result
+ * types: the type argument for `createClient` in `@pimacore/client`. Add your
+ * packs' operation types with `&`.
+ */
+export type PimaCoreOperations = import('@pimacore/approvals').ApprovalsOperations &
+  import('@pimacore/audit').AuditOperations &
+  import('@pimacore/catalog').CatalogOperations &
+  import('@pimacore/documents').DocumentsOperations &
+  import('@pimacore/fields').FieldsOperations &
+  import('@pimacore/ledger').LedgerOperations &
+  import('@pimacore/parties').PartiesOperations &
+  import('@pimacore/payments').PaymentsOperations &
+  import('@pimacore/settings').SettingsOperations
+
 export type AuditModule = ReturnType<typeof audit>
 export type FieldsModule = ReturnType<typeof fields>
 

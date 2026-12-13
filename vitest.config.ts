@@ -17,6 +17,7 @@ const packages = [
   'approvals',
   'settings',
   'http',
+  'client',
   'testing',
   'test-kit',
   'pimacore',

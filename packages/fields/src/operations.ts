@@ -5,6 +5,7 @@ import {
   invalidInput,
   knownErrorCodes,
   newId,
+  type PublicOperations,
   s,
 } from '@pimacore/core'
 import { isUniqueViolation } from '@pimacore/storage'
@@ -236,3 +237,8 @@ export const getFieldValues = defineQuery({
 
 export const fieldsCommands = [defineField, setFieldValues] as const
 export const fieldsQueries = [listFieldDefinitions, getFieldValues] as const
+
+/** The fields module's public operations by name, with their input and result types, for typed clients. */
+export type FieldsOperations = PublicOperations<
+  (typeof fieldsCommands)[number] | (typeof fieldsQueries)[number]
+>

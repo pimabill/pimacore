@@ -13,6 +13,7 @@
 '@pimacore/settings': minor
 '@pimacore/testing': minor
 '@pimacore/http': minor
+'@pimacore/client': minor
 ---
 
 First release: an embeddable business core that runs inside the host application's own database transaction, on PostgreSQL, MySQL and SQLite.
@@ -28,6 +29,7 @@ First release: an embeddable business core that runs inside the host application
 - **`@pimacore/documents`**: invoices, bills, credit notes and receipts with exact-decimal lines, per-line tax and stored metadata; an explicit status lifecycle; posting refused until a covered document is approved (`documents.document.approve`); numbering, gapless where configured (numbers assigned at posting); idempotent issue; posting through versioned rules; void by reversal; due dates and receivables and payables aging; and `verify`.
 - **`@pimacore/payments`**: receipts and payments through suspense, allocation and unallocation against documents, including partial payments and overpayments, and `verify`.
 - **`@pimacore/http`**: one web-standard `(Request) => Response` handler that exposes every public operation as `POST /{operation}`, runs each command in a transaction you provide (retrying retryable conflicts), maps error codes to HTTP statuses, and serves an OpenAPI 3.1 document. Works in Hono, Next.js, Bun, Deno, Cloudflare Workers and Node.
+- **`@pimacore/client`**: a typed client for the HTTP API. Operation names, inputs and results are typed from `PimaCoreOperations` (or a module's own operation type); `Money` is rebuilt from JSON and failures throw the server's `ErpError`.
 - **`@pimacore/testing`**: the JSON vector runner and conformance suite.
 
 Requires Node 22.13 or later.

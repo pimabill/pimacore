@@ -26,6 +26,7 @@ const apiPackages = [
   'audit',
   'fields',
   'http',
+  'client',
   'testing',
 ]
 
@@ -110,6 +111,7 @@ export default defineConfig({
             { label: 'Writing a pack', slug: 'guides/writing-a-pack' },
             { label: 'Financial reports', slug: 'guides/reports' },
             { label: 'HTTP API', slug: 'guides/http-api' },
+            { label: 'Typed client', slug: 'guides/client' },
             { label: 'Using Prisma', slug: 'guides/prisma' },
             { label: 'Writing an adapter', slug: 'guides/writing-an-adapter' },
             { label: 'Working with AI agents', slug: 'guides/ai-agents' },

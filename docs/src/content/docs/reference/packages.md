@@ -20,6 +20,7 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/approvals` | `approvals()`: rules, thresholds, requests, maker-checker decisions |
 | `@pimacore/settings` | `settings()`: typed tenant settings |
 | `@pimacore/http` | `createHttpHandler`: every public operation over HTTP on web-standard `Request`/`Response`, with an OpenAPI 3.1 document |
+| `@pimacore/client` | `createClient`: a typed client for the HTTP API, for browsers and other services. Results arrive with `Money` rebuilt and errors as `ErpError` |
 | `@pimacore/testing` | JSON vector runner and the conformance suite, for adapters and packs |
 
 ## Module dependencies

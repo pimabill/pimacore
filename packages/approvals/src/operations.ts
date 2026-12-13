@@ -6,6 +6,7 @@ import {
   knownErrorCodes,
   type Money,
   newId,
+  type PublicOperations,
   s,
 } from '@pimacore/core'
 import { eligible, ruleCovers, tally } from './domain'
@@ -432,3 +433,8 @@ export const approvalsQueries = [
   listApprovalRules,
   approvalRequired,
 ]
+
+/** The approvals module's public operations by name, with their input and result types, for typed clients. */
+export type ApprovalsOperations = PublicOperations<
+  (typeof approvalsCommands)[number] | (typeof approvalsQueries)[number]
+>

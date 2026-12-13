@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto'
-
 /**
  * ULIDs: 48-bit milliseconds + 80-bit randomness, Crockford base32, 26 chars.
  *
@@ -38,8 +36,12 @@ function decode(value: string): bigint {
   return out
 }
 
+// Web Crypto: global in Node 22 and every browser, so the kernel bundles for both.
 function random80(): bigint {
-  return BigInt(`0x${randomBytes(10).toString('hex')}`)
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(10))
+  let value = 0n
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte)
+  return value
 }
 
 /** Generate a monotonic ULID. Pass `now` only in tests. */

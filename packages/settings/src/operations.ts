@@ -1,4 +1,10 @@
-import { defineCommand, defineQuery, SERIES_PATTERN, s } from '@pimacore/core'
+import {
+  defineCommand,
+  defineQuery,
+  type PublicOperations,
+  SERIES_PATTERN,
+  s,
+} from '@pimacore/core'
 import { parseSetting, SettingsStore } from './store'
 
 const settingKey = s.string({ min: 1, max: 191 })
@@ -87,3 +93,8 @@ export const listSettings = defineQuery({
 
 export const settingsCommands = [setSetting, nextNumber] as const
 export const settingsQueries = [getSetting, listSettings] as const
+
+/** The settings module's public operations by name, with their input and result types, for typed clients. */
+export type SettingsOperations = PublicOperations<
+  (typeof settingsCommands)[number] | (typeof settingsQueries)[number]
+>

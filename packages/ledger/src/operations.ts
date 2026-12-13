@@ -6,6 +6,7 @@ import {
   invalidInput,
   knownErrorCodes,
   newId,
+  type PublicOperations,
   SERIES_PATTERN,
   s,
 } from '@pimacore/core'
@@ -891,3 +892,8 @@ export const ledgerQueries = [
   verifyLedger,
   lockPeriodFor,
 ] as const
+
+/** The ledger module's public operations by name, with their input and result types, for typed clients. */
+export type LedgerOperations = PublicOperations<
+  (typeof ledgerCommands)[number] | (typeof ledgerQueries)[number]
+>

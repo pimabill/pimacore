@@ -6,6 +6,7 @@ import {
   defineQuery,
   type ModuleRuntime,
   newId,
+  type PublicOperations,
   s,
 } from '@pimacore/core'
 import { toBigIntValue } from '@pimacore/storage'
@@ -203,3 +204,8 @@ export const listPartitions = defineQuery({
 
 export const auditCommands = [recordEvent, anchorTrail] as const
 export const auditQueries = [verifyAudit, entityTimeline, exportEvents, listPartitions] as const
+
+/** The audit module's public operations by name, with their input and result types, for typed clients. */
+export type AuditOperations = PublicOperations<
+  (typeof auditCommands)[number] | (typeof auditQueries)[number]
+>

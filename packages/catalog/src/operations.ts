@@ -1,4 +1,12 @@
-import { defineCommand, defineQuery, ErpError, knownErrorCodes, newId, s } from '@pimacore/core'
+import {
+  defineCommand,
+  defineQuery,
+  ErpError,
+  knownErrorCodes,
+  newId,
+  type PublicOperations,
+  s,
+} from '@pimacore/core'
 import { isUniqueViolation, toBoolValue, toNullableString } from '@pimacore/storage'
 import { CatalogStore, type ItemRow, rowToItem } from './store'
 import type { Item } from './types'
@@ -181,3 +189,8 @@ export const listItems = defineQuery({
 
 export const catalogCommands = [createItem, updateItem] as const
 export const catalogQueries = [getItem, listItems] as const
+
+/** The catalog module's public operations by name, with their input and result types, for typed clients. */
+export type CatalogOperations = PublicOperations<
+  (typeof catalogCommands)[number] | (typeof catalogQueries)[number]
+>

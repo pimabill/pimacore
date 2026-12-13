@@ -40,7 +40,7 @@ Supporting a client for an existing family (postgres, mysql/mariadb, sqlite) is 
 
 ## 3. Prove it with the suite
 
-An engine is supported when the conformance suite is green against the real thing (see [Conformance](/reference/conformance/)):
+An engine is supported when the conformance suite is green against the real thing (see [Conformance](../../reference/conformance/)):
 
 ```sh
 PIMACORE_TEST_PG_URL=postgres://user:pass@localhost:5432/db pnpm test packages/testing/test/engines.test.ts

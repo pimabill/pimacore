@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "Append-only audit trail with hashing, anchors, verification and export",
   "license": "Apache-2.0",
-  "homepage": "https://core.pimabill.com",
+  "homepage": "https://pimabill.github.io/pimacore",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pimabill/pimacore.git",

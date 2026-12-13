@@ -4,6 +4,13 @@ import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc'
 
 const repo = 'https://github.com/pimabill/pimacore'
 
+// Served from GitHub Pages until a custom domain is ready. To move to a
+// domain at its root, set PIMACORE_DOCS_SITE=https://<domain> and
+// PIMACORE_DOCS_BASE=/ (and add public/CNAME). Astro prefixes root-relative
+// content links with `base`, so pages link to /start/... either way.
+const site = process.env.PIMACORE_DOCS_SITE ?? 'https://pimabill.github.io'
+const base = process.env.PIMACORE_DOCS_BASE ?? '/pimacore'
+
 // Packages documented in the API reference. The umbrella re-exports these,
 // so it is not listed separately.
 const apiPackages = [
@@ -22,7 +29,8 @@ const apiPackages = [
 ]
 
 export default defineConfig({
-  site: 'https://core.pimabill.com',
+  site,
+  base,
   integrations: [
     starlight({
       title: 'pimacore',

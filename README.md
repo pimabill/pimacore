@@ -60,12 +60,12 @@ Pre-release. APIs may change before 1.0.
 
 ## Documentation
 
-**[core.pimabill.com](https://core.pimabill.com)**
+**[pimabill.github.io/pimacore](https://pimabill.github.io/pimacore)**
 
-- [Quickstart](https://core.pimabill.com/start/quickstart/): invoice → approve → pay, with books that reconcile
-- [Your transaction](https://core.pimabill.com/concepts/transactions/): how pimacore joins the transaction you own
-- [Writing a pack](https://core.pimabill.com/guides/writing-a-pack/): add your own module
-- [API reference](https://core.pimabill.com/reference/api/readme/)
+- [Quickstart](https://pimabill.github.io/pimacore/start/quickstart/): invoice → approve → pay, with books that reconcile
+- [Your transaction](https://pimabill.github.io/pimacore/concepts/transactions/): how pimacore joins the transaction you own
+- [Writing a pack](https://pimabill.github.io/pimacore/guides/writing-a-pack/): add your own module
+- [API reference](https://pimabill.github.io/pimacore/reference/api/readme/)
 
 ## Development
 

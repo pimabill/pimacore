@@ -46,4 +46,4 @@ try {
 
 ## Retrying
 
-Only retry when `error.retryable` is `true`, and always retry the **whole** transaction, not just the failed call. Because writes are idempotent by key, the retry replays the winning result rather than writing twice. See [Your transaction](/concepts/transactions/#retries).
+Only retry when `error.retryable` is `true`, and always retry the **whole** transaction, not just the failed call. Because writes are idempotent by key, the retry replays the winning result rather than writing twice. See [Your transaction](../transactions/#retries).

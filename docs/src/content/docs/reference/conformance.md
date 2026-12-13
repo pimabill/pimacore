@@ -102,7 +102,7 @@ Suites for an engine without a URL are reported as skipped, never as passed.
 
 ## 5. Adding an engine
 
-1. Implement `SqlExecutor` for the client (see [Writing an adapter](/guides/writing-an-adapter/)).
+1. Implement `SqlExecutor` for the client (see [Writing an adapter](../../guides/writing-an-adapter/)).
 2. Declare the dialect's capabilities honestly. A missing capability is fine; a false one is not.
 3. Run the full suite in both profiles and include the result in the PR.
 4. When the suite fails, fix the library, not the test, unless the test encodes one engine's assumption. In that case, move the assumption behind a capability.

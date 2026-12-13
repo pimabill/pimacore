@@ -43,7 +43,7 @@ jobs:
           path: docs/dist
 
   deploy:
-    name: Deploy to core.pimabill.com
+    name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest

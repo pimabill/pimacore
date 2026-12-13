@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "JSON vector runner, guards-free profile and conformance suite",
   "license": "Apache-2.0",
-  "homepage": "https://core.pimabill.com",
+  "homepage": "https://pimabill.github.io/pimacore",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pimabill/pimacore.git",

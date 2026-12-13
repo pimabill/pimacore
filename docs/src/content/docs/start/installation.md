@@ -41,7 +41,7 @@ export const erp = await createErp({
 | `better-sqlite3` | `sqliteExecutor(db)` |
 | `node:sqlite` | `nodeSqliteExecutor(db)` |
 
-Any other client works through a small [adapter](/guides/writing-an-adapter/).
+Any other client works through a small [adapter](../../guides/writing-an-adapter/).
 
 ## Run the migrations
 
@@ -49,7 +49,7 @@ Any other client works through a small [adapter](/guides/writing-an-adapter/).
 await erp.migrate()
 ```
 
-`migrate()` creates and upgrades the tables of every installed module. It is idempotent, so running it on every deploy is safe, and a step that fails halfway resumes on the next run. See [Migrations and profiles](/concepts/migrations/).
+`migrate()` creates and upgrades the tables of every installed module. It is idempotent, so running it on every deploy is safe, and a step that fails halfway resumes on the next run. See [Migrations and profiles](../../concepts/migrations/).
 
 ## Make your first call
 
@@ -73,4 +73,4 @@ const cash = await erp.ledger.createAccount(context, {
 })
 ```
 
-Next: the [quickstart](/start/quickstart/) walks through a complete invoice-to-payment flow.
+Next: the [quickstart](../quickstart/) walks through a complete invoice-to-payment flow.

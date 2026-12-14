@@ -26,7 +26,7 @@ const erp = await createErp({ db, modules, tenancy: singleTenant(db, 't_acme') }
 
 ## In a schema of their own
 
-To keep PimaCore's tables apart from your application's (for example, out of reach of `prisma migrate`), put them in a named schema: a PostgreSQL schema, a MySQL database on the same server, or an attached SQLite database. Statements are schema-qualified, so PimaCore still writes inside your transaction.
+To keep PimaCore's tables apart from your application's (for example, out of reach of `prisma migrate` or `drizzle-kit push`), put them in a named schema: a PostgreSQL schema, a MySQL database on the same server, or an attached SQLite database. Statements are schema-qualified, so PimaCore still writes inside your transaction.
 
 ```ts
 import { createErp, inSchema } from 'pimacore'

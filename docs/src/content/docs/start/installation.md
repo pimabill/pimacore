@@ -44,6 +44,7 @@ export const erp = await createErp({
 | `node:sqlite` (Node and Deno) | `nodeSqliteExecutor(db)` |
 | `bun:sqlite` | `sqliteExecutor(new Database(path, { safeIntegers: true }))` |
 | Prisma 7 | `prismaExecutor(prisma, dialect)`, see [Using Prisma](../../guides/prisma/) |
+| Drizzle | `drizzleExecutor(db, dialect)` from `@pimacore/storage/drizzle`, see [Using Drizzle](../../guides/drizzle/) |
 
 Any other client works through a small [adapter](../../guides/writing-an-adapter/).
 

@@ -36,7 +36,7 @@ await withTransaction(pool, async (client) => {
 Every business system rebuilds the same records and money logic, slightly differently and slightly wrong. PimaCore does it once, the way an accountant expects, and keeps the data in your own database.
 
 - **Atomic**: the ledger posts in your transaction. No sidecar service, no two-phase dance.
-- **Any stack**: PostgreSQL, MySQL and SQLite through `pg`, `mysql2`, `better-sqlite3`, `node:sqlite`, `bun:sqlite` or Prisma 7. Node.js, Deno, Bun and edge runtimes. The HTTP handler takes a `Request` and returns a `Response`, so it mounts in Hono, Next.js, Bun, Deno, Workers or any framework that speaks fetch.
+- **Any stack**: PostgreSQL, MySQL and SQLite through `pg`, `mysql2`, `better-sqlite3`, `node:sqlite`, `bun:sqlite`, Prisma 7 or Drizzle. Node.js, Deno, Bun and edge runtimes. The HTTP handler takes a `Request` and returns a `Response`, so it mounts in Hono, Next.js, Bun, Deno, Workers or any framework that speaks fetch.
 - **Exact**: money is a `bigint` in minor units, journals must balance, totals in the UI match what posts.
 - **Audited**: every change produces an append-only, hash-verified event with an actor. Always.
 - **Tenant-aware**: shared tables, schema-per-tenant or database-per-tenant, with the same code.
@@ -65,7 +65,7 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 |---|---|
 | `pimacore` | Umbrella: one import path, installs audit and custom fields, runs migrations |
 | `@pimacore/core` | Ids, money, clock, errors, permissions, commands, module registry, tenancy |
-| `@pimacore/storage` | Executors for pg, mysql2, SQLite and Prisma; portable schema; migrations; outbox |
+| `@pimacore/storage` | Executors for pg, mysql2, SQLite, Prisma and Drizzle; portable schema; migrations; outbox |
 | `@pimacore/ledger` | Accounts, journals, periods, balances, trial balance, profit and loss, balance sheet |
 | `@pimacore/audit` | Append-only trail with hashing, anchors and verification |
 | `@pimacore/fields` | Custom field definitions and typed values |

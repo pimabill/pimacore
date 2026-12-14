@@ -93,6 +93,15 @@ import { prisma } from './prisma'
 
 const db = prismaExecutor(prisma, 'postgres')`,
   },
+  {
+    id: 'drizzle',
+    label: 'Drizzle',
+    driver: 'PostgreSQL, MySQL, SQLite',
+    code: `import { drizzleExecutor } from '@pimacore/storage/drizzle'
+import { db as drizzleDb } from './db'
+
+const db = drizzleExecutor(drizzleDb, 'postgres')`,
+  },
 ]
 
 const core = `import { createErp, documents, ledger, parties, payments } from 'pimacore'
@@ -300,11 +309,11 @@ const faqs = [
   },
   {
     q: 'Which databases, runtimes and frameworks does it support?',
-    a: 'PostgreSQL, MySQL and SQLite through pg, mysql2, better-sqlite3, node:sqlite, bun:sqlite or Prisma 7, and any other client through a small adapter. It uses only web-standard APIs, so it runs on Node.js 22.13+, Deno 2, Bun 1.2+ and edge runtimes wherever your database driver does. The HTTP handler takes a Request and returns a Response, so it mounts in Hono, Next.js, Bun, Deno, Cloudflare Workers or any framework that speaks fetch.',
+    a: 'PostgreSQL, MySQL and SQLite through pg, mysql2, better-sqlite3, node:sqlite, bun:sqlite, Prisma 7 or Drizzle, and any other client through a small adapter. It uses only web-standard APIs, so it runs on Node.js 22.13+, Deno 2, Bun 1.2+ and edge runtimes wherever your database driver does. The HTTP handler takes a Request and returns a Response, so it mounts in Hono, Next.js, Bun, Deno, Cloudflare Workers or any framework that speaks fetch.',
   },
   {
     q: 'How does it work with my ORM?',
-    a: 'PimaCore needs only a database client wrapped in an executor. Pass the client your transaction uses to erp.withTx(), and PimaCore writes inside that transaction. With Prisma 7, wrap the transaction client in prismaExecutor.',
+    a: 'PimaCore needs only a database client wrapped in an executor. Pass the client your transaction uses to erp.withTx(), and PimaCore writes inside that transaction. With Prisma 7, wrap the transaction client in prismaExecutor; with Drizzle, wrap the transaction in drizzleExecutor.',
   },
   {
     q: 'Do I have to use every module?',

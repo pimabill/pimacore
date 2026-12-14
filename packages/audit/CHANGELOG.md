@@ -1,5 +1,16 @@
 # @pimacore/audit
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/storage@0.2.0
+  - @pimacore/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

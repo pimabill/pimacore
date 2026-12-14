@@ -1,5 +1,33 @@
 # @pimacore/documents
 
+## 0.2.0
+
+### Minor Changes
+
+- 4baf641: Drafts can be edited: `documents.updateDraft` (`documents.document.update`) changes a draft's party, dates, lines or metadata and recomputes its totals. A document returned to draft by a rejection can be corrected and submitted again.
+  
+  A document line can name its own `accountId`. Its amount posts there instead of the posting rule's revenue account (invoices, credit notes) or expense account (bills). Run `erp.migrate()` after upgrading: it adds the column for this.
+  
+  `addColumnMigration` adds a column to a released table as a new migration step.
+
+### Patch Changes
+
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [d38a48b]
+- Updated dependencies [add1fbf]
+- Updated dependencies [4baf641]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/ledger@0.2.0
+  - @pimacore/storage@0.2.0
+  - @pimacore/core@0.2.0
+  - @pimacore/parties@0.2.0
+  - @pimacore/approvals@0.2.0
+  - @pimacore/audit@0.2.0
+  - @pimacore/catalog@0.2.0
+  - @pimacore/fields@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

@@ -27,6 +27,8 @@ const packages = [
 ] as const
 
 const alias = {
+  // Subpath entries first: an alias also matches the paths under it.
+  '@pimacore/storage/drizzle': path.resolve(here, 'packages/storage/src/drizzle.ts'),
   ...Object.fromEntries(
     packages.map((name) => [
       `@pimacore/${name}`,

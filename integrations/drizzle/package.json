@@ -1,0 +1,22 @@
+{
+  "name": "@pimacore/integration-drizzle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pimacore/core": "workspace:*",
+    "@pimacore/storage": "workspace:*",
+    "@pimacore/test-kit": "workspace:*",
+    "better-sqlite3": "12.11.1",
+    "drizzle-orm": "0.45.4",
+    "mysql2": "^3.26.6",
+    "pg": "^8.23.1",
+    "pimacore": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/pg": "^8.23.1"
+  }
+}

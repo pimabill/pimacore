@@ -144,6 +144,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Writing a pack', slug: 'guides/writing-a-pack' },
+            { label: 'Documents', slug: 'guides/documents' },
             { label: 'Financial reports', slug: 'guides/reports' },
             { label: 'Inventory', slug: 'guides/inventory' },
             { label: 'HTTP API', slug: 'guides/http-api' },
@@ -152,6 +153,7 @@ export default defineConfig({
             { label: 'Building interfaces', slug: 'guides/ui-core' },
             { label: 'Invoice builder and templates', slug: 'guides/invoices' },
             { label: 'Using Prisma', slug: 'guides/prisma' },
+            { label: 'Using Drizzle', slug: 'guides/drizzle' },
             { label: 'Writing an adapter', slug: 'guides/writing-an-adapter' },
             { label: 'Working with AI agents', slug: 'guides/ai-agents' },
           ],

@@ -29,13 +29,21 @@ async function build(): Promise<Report> {
     ) as {
       name: string
       private?: boolean
+      exports?: Record<string, unknown>
     }
     if (manifest.private === true) continue
-    const entry = pathToFileURL(path.join(root, 'packages', dir, 'src', 'index.ts')).href
-    const mod = (await import(entry)) as Record<string, unknown>
-    packages[manifest.name] = Object.keys(mod)
-      .sort()
-      .map((name) => `${name}: ${typeof mod[name]}`)
+    // The main entry, then each subpath export (`./drizzle` is src/drizzle.ts).
+    const subpaths = Object.keys(manifest.exports ?? {}).filter((key) => key.startsWith('./'))
+    for (const [name, file] of [
+      [manifest.name, 'index'],
+      ...subpaths.map((key) => [`${manifest.name}/${key.slice(2)}`, key.slice(2)]),
+    ] as const) {
+      const entry = pathToFileURL(path.join(root, 'packages', dir, 'src', `${file}.ts`)).href
+      const mod = (await import(entry)) as Record<string, unknown>
+      packages[name] = Object.keys(mod)
+        .sort()
+        .map((key) => `${key}: ${typeof mod[key]}`)
+    }
   }
 
   const umbrella = (await import(

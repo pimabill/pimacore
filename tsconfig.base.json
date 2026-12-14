@@ -25,6 +25,7 @@
       "pimacore": ["packages/pimacore/src/index.ts"],
       "@pimacore/core": ["packages/core/src/index.ts"],
       "@pimacore/storage": ["packages/storage/src/index.ts"],
+      "@pimacore/storage/drizzle": ["packages/storage/src/drizzle.ts"],
       "@pimacore/audit": ["packages/audit/src/index.ts"],
       "@pimacore/fields": ["packages/fields/src/index.ts"],
       "@pimacore/ledger": ["packages/ledger/src/index.ts"],

@@ -99,6 +99,7 @@
       "optionalDep: function",
       "permissionRegistry: function",
       "provide: function",
+      "retryTransaction: function",
       "runOperation: function",
       "s: object",
       "scopedDb: function",
@@ -132,6 +133,7 @@
       "documentLinkTable: object",
       "documentTable: object",
       "documents: function",
+      "documentsAddedColumns: object",
       "documentsApi: object",
       "documentsCommands: object",
       "documentsQueries: object",
@@ -147,6 +149,7 @@
       "postingRuleSetTable: object",
       "submitDocument: object",
       "taxCodeTable: object",
+      "updateDocument: object",
       "verifyDocuments: object",
       "voidDocument: object"
     ],
@@ -218,6 +221,7 @@
     "@pimacore/ledger": [
       "ACCOUNT_TYPES: object",
       "CURRENCY_SEED: object",
+      "accountActivity: object",
       "assertBalanced: function",
       "balanceAsOf: object",
       "balanceByCurrency: function",
@@ -239,6 +243,7 @@
       "ledgerQueries: object",
       "ledgerTables: object",
       "listAccounts: object",
+      "listJournals: object",
       "listPeriods: object",
       "lockPeriodFor: object",
       "postJournal: object",
@@ -341,6 +346,7 @@
       "permissionRegistry: function",
       "pgExecutor: function",
       "provide: function",
+      "retryTransaction: function",
       "rollbackMigrations: function",
       "runMigrations: function",
       "runOperation: function",
@@ -377,6 +383,7 @@
       "ExecutorDriver: function",
       "Kysely: function",
       "MIGRATIONS_TABLE: object",
+      "addColumnMigration: function",
       "capabilitiesFor: function",
       "col: object",
       "columnTypeSql: function",
@@ -429,6 +436,7 @@
       "toNullableIso: function",
       "toNullableString: function"
     ],
+    "@pimacore/storage/drizzle": ["drizzleExecutor: function", "toDrizzleSql: function"],
     "@pimacore/testing": ["parseVector: function", "readVectors: function", "runVector: function"],
     "@pimacore/ui-core": [
       "addDays: function",
@@ -1306,6 +1314,18 @@
                       "type": "null"
                     }
                   ]
+                },
+                "accountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["description", "quantity", "unitPrice"],
@@ -1435,6 +1455,18 @@
                       "type": "null"
                     }
                   ]
+                },
+                "accountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["description", "quantity", "unitPrice"],
@@ -1552,6 +1584,121 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 191
+          }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.document.update",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.write",
+      "description": "Change a draft: its party, dates, lines or metadata. Fields left out keep their value; lines, when given, replace all the lines and the totals are recomputed. Only drafts change, including one returned to draft by a rejection.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "itemId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unitPrice": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                },
+                "taxCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "accountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": ["description", "quantity", "unitPrice"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {}
           }
         },
         "required": ["documentId"],
@@ -2389,6 +2536,37 @@
       }
     },
     {
+      "name": "ledger.account.activity",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "An account's lines between two dates with a running balance, from the opening balance to the closing one. Multi-currency accounts need the currency.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          }
+        },
+        "required": ["accountId", "from", "to"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "ledger.account.create",
       "kind": "command",
       "module": "ledger",
@@ -2541,6 +2719,61 @@
           }
         },
         "required": ["journalId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ledger.journal.list",
+      "kind": "query",
+      "module": "ledger",
+      "permission": "ledger.read",
+      "description": "Journal headers, newest first: all of them, or those touching an account, in a date range, a series, from a source or with a status. At most 500 a page.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "series": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "sourceType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "posted", "reversed"]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
         "additionalProperties": false
       }
     },

@@ -353,11 +353,6 @@
   border-top: 1px solid var(--ink);
 }
 
-/* A lone card on the last row of three takes the whole row. */
-.module:last-child:nth-child(3n + 1) {
-  grid-column: 1 / -1;
-}
-
 .module {
   display: grid;
   gap: 4px;
@@ -394,6 +389,11 @@
   text-decoration: underline;
   text-decoration-color: var(--green);
   text-underline-offset: 5px;
+}
+
+/* A lone card on the last row of three takes the whole row. */
+.module:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
 }
 
 .also-title {
@@ -499,10 +499,6 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .module:last-child:nth-child(3n + 1) {
-    grid-column: auto;
-  }
-
   .module:not(:nth-child(3n + 1)) {
     padding-left: 0;
     border-left: 0;
@@ -511,6 +507,10 @@
   .module:nth-child(even) {
     padding-left: 24px;
     border-left: 1px solid var(--rule);
+  }
+
+  .module:last-child:nth-child(3n + 1) {
+    grid-column: auto;
   }
 
   .split {

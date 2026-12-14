@@ -426,6 +426,7 @@ async function writeJournal(
     rule_version: input.rule === undefined ? null : BigInt(input.rule.version),
     posted_at: now.toISOString(),
     posted_by: cx.ctx.actor.id,
+    memo: input.memo,
   }
   await store.table('ledger_journal').insert(journalRow)
 

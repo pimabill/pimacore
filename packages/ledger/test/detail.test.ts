@@ -54,6 +54,7 @@ async function detailFlow(db: TestDatabase) {
         currency: 'UGX',
         idempotencyKey: key,
         ...(series === undefined ? {} : { series }),
+        memo: `Journal ${key}`,
         lines: [
           { accountId: debit, amount: ugx(amount), memo: key },
           { accountId: credit, amount: ugx(-amount) },
@@ -73,6 +74,10 @@ async function detailFlow(db: TestDatabase) {
       reversal.journal.id,
     )
     expect((await erp.ledger.getJournal(ctx, reversal.journal.id)).reversedBy).toBeNull()
+
+    // The journal keeps the memo it was posted with; a reversal says what it reverses.
+    expect((await erp.ledger.getJournal(ctx, rentPaid.journal.id)).memo).toBe('Journal rent-jan')
+    expect(reversal.journal.memo).toBe(`Reversal of ${rentPaid.journal.number}`)
 
     // Newest first, with filters and paging.
     const all = await erp.ledger.listJournals(ctx)
@@ -115,6 +120,12 @@ async function detailFlow(db: TestDatabase) {
         ['2026-02-05', 300_000n, 1_700_000n, 'GL'],
       ])
       expect(activity.lines[0]?.journalId).toBe(rentPaid.journal.id)
+      // A line without its own memo shows the journal's.
+      expect(activity.lines.map((l) => l.memo)).toEqual([
+        'Journal rent-jan',
+        'sale-2',
+        `Reversal of ${rentPaid.journal.number}`,
+      ])
       expect(activity.debits.amount).toBe(500_000n)
       expect(activity.credits.amount).toBe(300_000n)
       expect(activity.closing.amount).toBe(1_700_000n)

@@ -83,7 +83,7 @@ const journals = await erp.ledger.listJournals(ctx, {
 })
 ```
 
-Each journal carries `reversedBy`: the id of the journal that reversed it, or `null`.
+Each journal carries its `memo`, and `reversedBy`: the id of the journal that reversed it, or `null`. A line with no memo of its own shows the journal's in account activity.
 
 For one account's statement over a period, with its opening and closing balance and a running balance on every line:
 

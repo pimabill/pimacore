@@ -6,7 +6,7 @@ import {
   provide,
   token,
 } from '@pimacore/core'
-import { tableMigrations } from '@pimacore/storage'
+import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
   accountActivity,
   balanceAsOf,
@@ -31,7 +31,12 @@ import {
   trialBalance,
   verifyLedger,
 } from './operations'
-import { currencySeedMigrations, ledgerCurrencyTable, ledgerTables } from './schema'
+import {
+  currencySeedMigrations,
+  ledgerAddedColumns,
+  ledgerCurrencyTable,
+  ledgerTables,
+} from './schema'
 import type {
   Account,
   AccountActivity,
@@ -170,6 +175,7 @@ export function ledger(): ModuleManifest<{
       ...tableMigrations(ledgerCurrencyTable),
       ...currencySeedMigrations(),
       ...ledgerTables.slice(1).flatMap((def) => tableMigrations(def)),
+      ...ledgerAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
     ],
     services: { ledger: createLedgerService },
     provides: [provide(ledgerApi, createLedgerInternal)],

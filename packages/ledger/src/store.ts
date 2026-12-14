@@ -83,6 +83,7 @@ export interface JournalRow {
   rule_version: bigint | null
   posted_at: string
   posted_by: string
+  memo: string | null
 }
 
 export interface LineRow {
@@ -171,6 +172,7 @@ export function rowToJournal(row: JournalRow, reversedBy: string | null): Journa
     postedBy: row.posted_by,
     ruleId: toNullableString(row.rule_id),
     ruleVersion: ruleVersion === null ? null : Number(ruleVersion),
+    memo: toNullableString(row.memo),
   }
 }
 
@@ -395,14 +397,15 @@ export class LedgerStore {
           .onRef('ledger_journal.tenant_id', '=', 'ledger_line.tenant_id')
           .onRef('ledger_journal.id', '=', 'ledger_line.journal_id'),
       )
-      .select([
+      .select((eb) => [
         'ledger_journal.id as journal_id',
         'ledger_journal.series as series',
         'ledger_journal.number as number',
         'ledger_journal.occurred_on as occurred_on',
         'ledger_journal.source_type as source_type',
         'ledger_journal.source_id as source_id',
-        'ledger_line.memo as memo',
+        // A line's own memo, else the journal's.
+        eb.fn.coalesce('ledger_line.memo', 'ledger_journal.memo').as('memo'),
         'ledger_line.amount_minor as amount_minor',
       ])
       .where('ledger_line.tenant_id', '=', this.tenantId)

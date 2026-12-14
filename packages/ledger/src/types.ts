@@ -114,6 +114,8 @@ export interface Journal {
   readonly postedBy: string
   readonly ruleId: string | null
   readonly ruleVersion: number | null
+  /** What the journal is for, as posted; a reversal reads "Reversal of" its original's number. */
+  readonly memo: string | null
 }
 
 export interface ListJournalsFilter {

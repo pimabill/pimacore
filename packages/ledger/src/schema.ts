@@ -1,5 +1,13 @@
 import type { DialectKind, MigrationStep } from '@pimacore/core'
-import { col, compileOnlyKysely, type Engine, sql, type TableDef, table } from '@pimacore/storage'
+import {
+  type ColumnDef,
+  col,
+  compileOnlyKysely,
+  type Engine,
+  sql,
+  type TableDef,
+  table,
+} from '@pimacore/storage'
 import { CURRENCY_SEED } from './currency-seed'
 
 export interface LedgerCurrencyRowShape {
@@ -125,6 +133,15 @@ export const ledgerIdempotencyTable: TableDef = table('ledger_idempotency', (t) 
 })
 
 /** Creation order: reference data first (its seed step follows), then tenant tables. */
+/**
+ * Columns added to tables after their first release, each its own migration
+ * step. The table definitions above stay as they were released.
+ */
+export const ledgerAddedColumns: readonly { table: string; column: ColumnDef }[] = [
+  // The memo a journal was posted with.
+  { table: 'ledger_journal', column: col.text('memo').build() },
+]
+
 export const ledgerTables: readonly TableDef[] = [
   ledgerCurrencyTable,
   ledgerAccountTable,

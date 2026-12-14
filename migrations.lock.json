@@ -796,6 +796,17 @@
           "sqlite.full": "9f2bb9e8a02f8c36f87396a01986a475d1620dabc2192ec23fac690124f71ba6",
           "sqlite.guardless": "70e309439814d3d9ae456ff13a27fc2111a2b5b02652f746b084469533dc248c"
         }
+      },
+      {
+        "id": "ledger_journal.column.memo",
+        "checksums": {
+          "postgres.full": "a51c0465390a77feda0ee2def1bfffb825c31cd30d3c1a7b0d719a752e378074",
+          "postgres.guardless": "a51c0465390a77feda0ee2def1bfffb825c31cd30d3c1a7b0d719a752e378074",
+          "mysql.full": "1c26e4f41207c2529db1c27593821e835669cfbe08a01baa965f1014279de35f",
+          "mysql.guardless": "1c26e4f41207c2529db1c27593821e835669cfbe08a01baa965f1014279de35f",
+          "sqlite.full": "a51c0465390a77feda0ee2def1bfffb825c31cd30d3c1a7b0d719a752e378074",
+          "sqlite.guardless": "a51c0465390a77feda0ee2def1bfffb825c31cd30d3c1a7b0d719a752e378074"
+        }
       }
     ],
     "parties": [

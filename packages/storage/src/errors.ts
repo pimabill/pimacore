@@ -67,11 +67,16 @@ export function isAlreadyExistsError(error: unknown): boolean {
 
 function isAlreadyExistsItself(error: unknown): boolean {
   const { code, errno, message } = shape(error)
-  if (code === '42P07' || code === '42710') return true // postgres table/index exists
-  if (code === 'ER_TABLE_EXISTS_ERROR' || code === 'ER_DUP_KEYNAME') return true // mysql
-  if (errno === 1050 || errno === 1061) return true
+  if (code === '42P07' || code === '42710' || code === '42701') return true // postgres table/index/column exists
+  if (code === 'ER_TABLE_EXISTS_ERROR' || code === 'ER_DUP_KEYNAME' || code === 'ER_DUP_FIELDNAME')
+    return true // mysql
+  if (errno === 1050 || errno === 1061 || errno === 1060) return true
   const text = typeof message === 'string' ? message : ''
-  return text.includes('already exists') || text.includes('Duplicate key name')
+  return (
+    text.includes('already exists') ||
+    text.includes('Duplicate key name') ||
+    text.includes('duplicate column name')
+  )
 }
 
 /**

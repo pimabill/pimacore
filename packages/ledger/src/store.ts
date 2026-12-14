@@ -148,7 +148,8 @@ export function rowToPeriod(row: PeriodRow): LedgerPeriod {
   }
 }
 
-export function rowToJournal(row: JournalRow): Journal {
+/** `reversedBy` is the id of the journal that reversed this one, or null. */
+export function rowToJournal(row: JournalRow, reversedBy: string | null): Journal {
   const ruleVersion = toNullableBigInt(row.rule_version)
   return {
     id: row.id,
@@ -160,6 +161,7 @@ export function rowToJournal(row: JournalRow): Journal {
     periodId: row.period_id,
     status: row.status as Journal['status'],
     reversalOf: toNullableString(row.reversal_of),
+    reversedBy,
     rate: toNullableString(row.rate),
     source:
       row.source_type === null || row.source_id === null
@@ -179,6 +181,30 @@ export function rowToLine(row: LineRow): JournalLine {
     amount: Money.of(toBigIntValue(row.amount_minor), row.currency),
     memo: toNullableString(row.memo),
   }
+}
+
+/** A line on one account, with what an account's activity shows of its journal. */
+export interface ActivityRow {
+  readonly journalId: string
+  readonly series: string
+  readonly number: string
+  readonly occurredOn: string
+  readonly sourceType: string | null
+  readonly sourceId: string | null
+  readonly memo: string | null
+  readonly amountMinor: bigint
+}
+
+export interface JournalQuery {
+  readonly accountId?: string
+  readonly from?: string
+  readonly to?: string
+  readonly series?: string
+  readonly sourceType?: string
+  readonly sourceId?: string
+  readonly status?: string
+  readonly limit: number
+  readonly offset: number
 }
 
 export interface FetchedLine {
@@ -303,6 +329,103 @@ export class LedgerStore {
       )
     }
     return row
+  }
+
+  /** For each of these journals that has been reversed, the id of its reversal. */
+  async reversalsOf(journalIds: readonly string[]): Promise<Map<string, string>> {
+    if (journalIds.length === 0) return new Map()
+    const rows = await this.table('ledger_journal')
+      .select()
+      .where('reversal_of', 'in', [...journalIds])
+      .execute()
+    const out = new Map<string, string>()
+    for (const row of rows) {
+      const original = toNullableString(row.reversal_of)
+      if (original !== null) out.set(original, row.id)
+    }
+    return out
+  }
+
+  /** Journals as the API returns them, each with the journal that reversed it. */
+  async toJournals(rows: readonly JournalRow[]): Promise<Journal[]> {
+    const reversals = await this.reversalsOf(rows.map((row) => row.id))
+    return rows.map((row) => rowToJournal(row, reversals.get(row.id) ?? null))
+  }
+
+  /** Journal headers, newest first. */
+  async journals(query: JournalQuery): Promise<JournalRow[]> {
+    let builder = this.table('ledger_journal').select()
+    if (query.accountId !== undefined) {
+      const accountId = query.accountId
+      builder = builder.where('id', 'in', (eb) =>
+        eb
+          .selectFrom('ledger_line')
+          .select('ledger_line.journal_id')
+          .where('ledger_line.tenant_id', '=', this.tenantId)
+          .where('ledger_line.account_id', '=', accountId),
+      )
+    }
+    if (query.from !== undefined) builder = builder.where('occurred_on', '>=', query.from)
+    if (query.to !== undefined) builder = builder.where('occurred_on', '<=', query.to)
+    if (query.series !== undefined) builder = builder.where('series', '=', query.series)
+    if (query.sourceType !== undefined)
+      builder = builder.where('source_type', '=', query.sourceType)
+    if (query.sourceId !== undefined) builder = builder.where('source_id', '=', query.sourceId)
+    if (query.status !== undefined) builder = builder.where('status', '=', query.status)
+    return builder
+      .orderBy('occurred_on', 'desc')
+      .orderBy('posted_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(query.limit)
+      .offset(query.offset)
+      .execute()
+  }
+
+  /** An account's lines in one currency between two dates, both inclusive, in posting order. */
+  async activity(
+    accountId: string,
+    currency: string,
+    from: string,
+    to: string,
+  ): Promise<ActivityRow[]> {
+    const rows = await this.db
+      .selectFrom('ledger_line')
+      .innerJoin('ledger_journal', (join) =>
+        join
+          .onRef('ledger_journal.tenant_id', '=', 'ledger_line.tenant_id')
+          .onRef('ledger_journal.id', '=', 'ledger_line.journal_id'),
+      )
+      .select([
+        'ledger_journal.id as journal_id',
+        'ledger_journal.series as series',
+        'ledger_journal.number as number',
+        'ledger_journal.occurred_on as occurred_on',
+        'ledger_journal.source_type as source_type',
+        'ledger_journal.source_id as source_id',
+        'ledger_line.memo as memo',
+        'ledger_line.amount_minor as amount_minor',
+      ])
+      .where('ledger_line.tenant_id', '=', this.tenantId)
+      .where('ledger_line.account_id', '=', accountId)
+      .where('ledger_line.currency', '=', currency)
+      .where('ledger_journal.status', 'in', ['posted', 'reversed'])
+      .where('ledger_journal.occurred_on', '>=', from)
+      .where('ledger_journal.occurred_on', '<=', to)
+      .orderBy('ledger_journal.occurred_on')
+      .orderBy('ledger_journal.posted_at')
+      .orderBy('ledger_journal.id')
+      .orderBy('ledger_line.id')
+      .execute()
+    return rows.map((row) => ({
+      journalId: row.journal_id,
+      series: row.series,
+      number: row.number,
+      occurredOn: row.occurred_on,
+      sourceType: toNullableString(row.source_type),
+      sourceId: toNullableString(row.source_id),
+      memo: toNullableString(row.memo),
+      amountMinor: toBigIntValue(row.amount_minor),
+    }))
   }
 
   async journalLines(journalId: string): Promise<LineRow[]> {

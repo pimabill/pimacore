@@ -47,8 +47,23 @@ export interface UpdatePartyInput {
   readonly taxId?: string | null
 }
 
-export type AddressInput = Omit<Address, 'id' | 'partyId'>
-export type ContactInput = Omit<Contact, 'id' | 'partyId'>
+/** A new address. `line2`, `region` and `postalCode` may be left out. */
+export interface AddressInput {
+  readonly kind: Address['kind']
+  readonly line1: string
+  readonly line2?: string | null
+  readonly city: string
+  readonly region?: string | null
+  readonly postalCode?: string | null
+  readonly country: string
+}
+
+/** A new contact. `label` may be left out. */
+export interface ContactInput {
+  readonly kind: Contact['kind']
+  readonly value: string
+  readonly label?: string | null
+}
 
 /** A party with its addresses and contacts. */
 export interface PartyDetails extends Party {

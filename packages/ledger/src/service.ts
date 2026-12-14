@@ -8,6 +8,7 @@ import {
 } from '@pimacore/core'
 import { tableMigrations } from '@pimacore/storage'
 import {
+  accountActivity,
   balanceAsOf,
   balanceSheetReport,
   closePeriod,
@@ -19,6 +20,7 @@ import {
   ledgerCommands,
   ledgerQueries,
   listAccounts,
+  listJournals,
   listPeriods,
   lockPeriodFor,
   postJournal,
@@ -32,6 +34,8 @@ import {
 import { currencySeedMigrations, ledgerCurrencyTable, ledgerTables } from './schema'
 import type {
   Account,
+  AccountActivity,
+  AccountActivityInput,
   AccountBalance,
   BalanceSheet,
   BalanceSheetInput,
@@ -41,6 +45,7 @@ import type {
   JournalLine,
   LedgerPeriod,
   LedgerVerifyResult,
+  ListJournalsFilter,
   PostJournalInput,
   PostResult,
   ProfitAndLoss,
@@ -67,6 +72,10 @@ export interface LedgerService {
   reverse(ctx: Ctx, journalId: string, input: ReverseJournalInput): Promise<PostResult>
   getJournal(ctx: Ctx, journalId: string): Promise<Journal>
   getJournalLines(ctx: Ctx, journalId: string): Promise<JournalLine[]>
+  /** Journal headers, newest first, optionally filtered; at most 500 a page. */
+  listJournals(ctx: Ctx, filter?: ListJournalsFilter): Promise<Journal[]>
+  /** An account's lines over a date range with a running balance, opening and closing balances. */
+  accountActivity(ctx: Ctx, input: AccountActivityInput): Promise<AccountActivity>
   balanceAsOf(ctx: Ctx, accountId: string, asOf: string, currency?: string): Promise<AccountBalance>
   trialBalance(ctx: Ctx, asOf: string): Promise<TrialBalanceRow[]>
   /** Income, expenses and net income over a date range, in one currency. */
@@ -88,6 +97,8 @@ export interface LedgerInternal {
   post(ctx: Ctx, input: PostJournalInput): Promise<PostResult>
   reverse(ctx: Ctx, journalId: string, input: ReverseJournalInput): Promise<PostResult>
   getJournal(ctx: Ctx, journalId: string): Promise<Journal>
+  /** One account, for modules that let a caller choose where an amount posts. */
+  getAccount(ctx: Ctx, accountId: string): Promise<Account>
   /** An account's signed balance at the end of a date, for modules that reconcile to it. */
   balanceAsOf(ctx: Ctx, accountId: string, asOf: string, currency?: string): Promise<AccountBalance>
   verify(ctx: Ctx): Promise<LedgerVerifyResult>
@@ -114,6 +125,8 @@ export function createLedgerService(runtime: ModuleRuntime): LedgerService {
     reverse: (ctx, journalId, input) => runtime.run(reverseJournal, ctx, { journalId, ...input }),
     getJournal: (ctx, journalId) => runtime.run(getJournal, ctx, { journalId }),
     getJournalLines: (ctx, journalId) => runtime.run(getJournalLines, ctx, { journalId }),
+    listJournals: (ctx, filter = {}) => runtime.run(listJournals, ctx, filter),
+    accountActivity: (ctx, input) => runtime.run(accountActivity, ctx, input),
     balanceAsOf: (ctx, accountId, asOf, currency) =>
       runtime.run(balanceAsOf, ctx, {
         accountId,
@@ -134,6 +147,7 @@ function createLedgerInternal(runtime: ModuleRuntime): LedgerInternal {
     reverse: (ctx, journalId, input) =>
       runtime.runInternal(reverseJournal, ctx, { journalId, ...input }),
     getJournal: (ctx, journalId) => runtime.runInternal(getJournal, ctx, { journalId }),
+    getAccount: (ctx, accountId) => runtime.runInternal(getAccount, ctx, { accountId }),
     balanceAsOf: (ctx, accountId, asOf, currency) =>
       runtime.runInternal(balanceAsOf, ctx, {
         accountId,

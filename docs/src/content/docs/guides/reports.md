@@ -70,6 +70,36 @@ aging.totals // one row per currency
 - `asOf` defaults to today. It sets the day ages are counted to and leaves out documents dated after it. The balances are the documents' current outstanding amounts.
 - `currency` limits the report to one currency.
 
+## Journals and account activity
+
+List journals, newest first, filtered by account, dates, source or status:
+
+```ts
+const journals = await erp.ledger.listJournals(ctx, {
+  accountId: bank.id,
+  from: '2026-03-01',
+  to: '2026-03-31',
+  limit: 50,
+})
+```
+
+Each journal carries `reversedBy`: the id of the journal that reversed it, or `null`.
+
+For one account's statement over a period, with its opening and closing balance and a running balance on every line:
+
+```ts
+const activity = await erp.ledger.accountActivity(ctx, {
+  accountId: bank.id,
+  from: '2026-03-01',
+  to: '2026-03-31',
+})
+activity.opening  // balance at the end of 28 February
+activity.lines    // each with amount (debit positive) and balance after it
+activity.closing  // balance at the end of 31 March
+```
+
+Name a `currency` for an account that accepts more than one.
+
 ## Over HTTP and for agents
 
 The reports are queries like any other: `ledger.report.profit_and_loss`, `ledger.report.balance_sheet` and `documents.report.aging`. They need `ledger.read` and `documents.read`, and appear in `erp.describe()`, the [HTTP API](../http-api/) and its OpenAPI document.

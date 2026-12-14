@@ -10,7 +10,7 @@ import {
 } from '@pimacore/core'
 import { ledgerApi } from '@pimacore/ledger'
 import { partiesApi } from '@pimacore/parties'
-import { tableMigrations } from '@pimacore/storage'
+import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
   agingReportQuery,
   applyAllocation,
@@ -28,10 +28,11 @@ import {
   paidAmounts,
   postDocument,
   submitDocument,
+  updateDocument,
   verifyDocuments,
   voidDocument,
 } from './operations'
-import { documentsTables } from './schema'
+import { documentsAddedColumns, documentsTables } from './schema'
 import type {
   AgingInput,
   AgingReport,
@@ -46,6 +47,7 @@ import type {
   PostableDocumentType,
   PostingRuleSet,
   TaxCode,
+  UpdateDraftInput,
 } from './types'
 
 /** Quotes, orders, invoices, bills, credit notes and receipts. Every method runs a command or query. */
@@ -55,6 +57,8 @@ export interface DocumentService {
   /** Create and post a document of a postable type, under the same approval rule. */
   issue(ctx: Ctx, type: PostableDocumentType, input: CreateDocumentInput): Promise<DocumentSummary>
   createDraft(ctx: Ctx, type: DocumentType, input: CreateDocumentInput): Promise<DocumentSummary>
+  /** Change a draft. Fields left out keep their value; lines, when given, replace all of them. */
+  updateDraft(ctx: Ctx, documentId: string, input: UpdateDraftInput): Promise<DocumentSummary>
   submitForApproval(ctx: Ctx, documentId: string): Promise<DocumentSummary>
   approve(ctx: Ctx, documentId: string, note?: string): Promise<DocumentSummary>
   reject(ctx: Ctx, documentId: string, note?: string): Promise<DocumentSummary>
@@ -101,6 +105,8 @@ export function createDocumentsService(runtime: ModuleRuntime): DocumentService 
     issueInvoice: (ctx, input) => runtime.run(issueDocument, ctx, { type: 'invoice', ...input }),
     issue: (ctx, type, input) => runtime.run(issueDocument, ctx, { type, ...input }),
     createDraft: (ctx, type, input) => runtime.run(createDocument, ctx, { type, ...input }),
+    updateDraft: (ctx, documentId, input) =>
+      runtime.run(updateDocument, ctx, { documentId, ...input }),
     submitForApproval: (ctx, documentId) => runtime.run(submitDocument, ctx, { documentId }),
     approve: (ctx, documentId, note) =>
       runtime.run(approveDocument, ctx, { documentId, decision: 'approve', note }),
@@ -128,7 +134,10 @@ export function documents(): ModuleManifest<{
     version: '0.1.0',
     deps: { ledger: ledgerApi, parties: partiesApi, approvals: approvalsApi },
     tables: documentsTables.map((def) => ({ name: def.name, tenantScoped: def.tenantScoped })),
-    migrations: documentsTables.flatMap((def) => tableMigrations(def)),
+    migrations: [
+      ...documentsTables.flatMap((def) => tableMigrations(def)),
+      ...documentsAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+    ],
     services: { documents: createDocumentsService },
     provides: [
       provide(documentsApi, (runtime) => ({
@@ -143,6 +152,7 @@ export function documents(): ModuleManifest<{
     queries: documentsQueries,
     emits: [
       'document.created',
+      'document.updated',
       'document.submitted',
       'document.approved',
       'document.rejected',

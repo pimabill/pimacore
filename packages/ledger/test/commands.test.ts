@@ -43,12 +43,14 @@ describe('ledger commands', () => {
     const { booted } = await books('t_describe')
     const operations = booted.erp.describe().operations.filter((op) => op.module === 'ledger')
     expect(operations.map((op) => op.name)).toEqual([
+      'ledger.account.activity',
       'ledger.account.create',
       'ledger.account.get',
       'ledger.account.list',
       'ledger.balance.get',
       'ledger.journal.get',
       'ledger.journal.lines',
+      'ledger.journal.list',
       'ledger.journal.post',
       'ledger.journal.reverse',
       'ledger.period.close',

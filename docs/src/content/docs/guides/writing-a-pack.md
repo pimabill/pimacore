@@ -45,6 +45,8 @@ Migration steps are **append-only** once released. The runner checksums every ap
 
 Write custom steps with `compile(kind, { guards, schema })` rather than a fixed `up` string, and qualify every table with `schema` when it is set. A host can migrate PimaCore into a named schema, and the runner refuses raw SQL steps there because they cannot be placed. A step whose objects disappear with another step's rollback (an index with its table) sets `droppedWith` to that step's id.
 
+To add a column to a table you have already released, leave its definition as it is and append `addColumnMigration('my_table', col.text('notes').build())`. The column must be nullable or have a default, so rows already there stay valid.
+
 ## 3. Commands and queries
 
 Every state change is a command, run by the kernel pipeline: permission → input validation → handler → audit → events, all inside one savepoint.

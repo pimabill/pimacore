@@ -33,6 +33,13 @@ describe('driver error classification', () => {
     )
   })
 
+  it('treats a column that is already there as an applied step', () => {
+    expect(isAlreadyExistsError({ code: '42701' })).toBe(true)
+    expect(isAlreadyExistsError({ code: 'ER_DUP_FIELDNAME', errno: 1060 })).toBe(true)
+    expect(isAlreadyExistsError(new Error('duplicate column name: account_id'))).toBe(true)
+    expect(isAlreadyExistsError({ code: '42703' })).toBe(false)
+  })
+
   it('stops on an error that causes itself', () => {
     const loop: { cause?: unknown; message: string } = { message: 'loop' }
     loop.cause = loop

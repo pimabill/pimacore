@@ -71,6 +71,7 @@ export interface DocumentLineRow {
   tax_minor: bigint
   tax_code: string | null
   sort_order: bigint
+  account_id: string | null
 }
 
 export interface DocumentIdempotencyRow {
@@ -127,6 +128,7 @@ export function rowToLine(row: DocumentLineRow): DocumentLine {
     amount: Money.of(toBigIntValue(row.amount_minor), row.currency),
     tax: Money.of(toBigIntValue(row.tax_minor), row.currency),
     taxCode: toNullableString(row.tax_code),
+    accountId: toNullableString(row.account_id),
   }
 }
 

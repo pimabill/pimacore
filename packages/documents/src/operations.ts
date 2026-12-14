@@ -73,6 +73,7 @@ const lineInput = s.object({
   quantity: s.decimal({ positive: true }),
   unitPrice: s.money(),
   taxCode: s.string({ max: 32, upperCase: true }).nullable().optional(),
+  accountId: s.id().nullable().optional(),
 })
 
 const documentFields = {
@@ -120,16 +121,63 @@ interface ResolvedLine {
   readonly amountMinor: bigint
   readonly taxMinor: bigint
   readonly taxCode: string | null
+  readonly accountId: string | null
+}
+
+/** The rule role a line's own account replaces, per document type. */
+const LINE_ACCOUNT_ROLE: Readonly<Partial<Record<DocumentType, string>>> = {
+  invoice: 'revenue',
+  credit_note: 'revenue',
+  bill: 'expense',
+  quote: 'revenue',
+  order: 'revenue',
+}
+
+async function resolveLineAccount(
+  cx: CommandContext,
+  type: DocumentType,
+  currency: string,
+  index: number,
+  accountId: string | null | undefined,
+): Promise<string | null> {
+  if (accountId === undefined || accountId === null) return null
+  const path = `lines[${index}].accountId`
+  if (LINE_ACCOUNT_ROLE[type] === undefined) {
+    throw invalidInput(
+      `A ${type} line cannot name its own account.`,
+      { path, type },
+      'Leave accountId out; the posting rule decides where a receipt posts.',
+    )
+  }
+  const { ledger } = useDeps(cx.runtime, deps)
+  const account = await ledger.getAccount(cx.ctx, accountId)
+  if (!account.postable) {
+    throw invalidInput(
+      `Line ${index} names account ${account.code}, which does not accept postings.`,
+      { path, accountId },
+      'Choose a postable account, not a heading.',
+    )
+  }
+  if (account.currency !== null && account.currency !== currency) {
+    throw invalidInput(
+      `Line ${index} names account ${account.code}, kept in ${account.currency}; the document is ${currency}.`,
+      { path, accountId, currency },
+      'Choose an account in the document currency, or one that accepts any currency.',
+    )
+  }
+  return account.id
 }
 
 async function resolveLines(
   cx: CommandContext,
   store: DocumentsStore,
+  type: DocumentType,
   currency: string,
   lines: CreateRequest['lines'],
 ): Promise<ResolvedLine[]> {
   const out: ResolvedLine[] = []
   for (const [index, line] of lines.entries()) {
+    const accountId = await resolveLineAccount(cx, type, currency, index, line.accountId)
     if (line.unitPrice.currency !== currency) {
       throw new ErpError({
         code: knownErrorCodes.INVALID_INPUT,
@@ -168,9 +216,55 @@ async function resolveLines(
       amountMinor,
       taxMinor: tax,
       taxCode,
+      accountId,
     })
   }
   return out
+}
+
+async function insertLines(
+  store: DocumentsStore,
+  documentId: string,
+  currency: string,
+  lines: readonly ResolvedLine[],
+  now: Date,
+): Promise<void> {
+  for (const [index, line] of lines.entries()) {
+    const lineRow: Omit<DocumentLineRow, 'tenant_id'> = {
+      id: newId(now.getTime()),
+      document_id: documentId,
+      description: line.description,
+      item_id: line.itemId,
+      quantity: line.quantity,
+      unit_price_minor: line.unitPrice.amount,
+      currency,
+      amount_minor: line.amountMinor,
+      tax_minor: line.taxMinor,
+      tax_code: line.taxCode,
+      sort_order: BigInt(index),
+      account_id: line.accountId,
+    }
+    await store.table('document_line').insert(lineRow)
+  }
+}
+
+/** What identifies a line's content, to tell a real change from the same lines sent again. */
+function lineKey(line: {
+  description: string
+  itemId: string | null
+  quantity: string
+  unitPriceMinor: bigint
+  taxCode: string | null
+  accountId: string | null
+}): string {
+  return JSON.stringify([
+    line.description,
+    line.itemId,
+    line.quantity,
+    line.unitPriceMinor.toString(),
+    line.taxCode,
+    line.accountId,
+  ])
 }
 
 /**
@@ -211,6 +305,10 @@ async function createRow(
       unitPrice: line.unitPrice.amount.toString(),
       unitPriceCurrency: line.unitPrice.currency,
       taxCode: line.taxCode === undefined || line.taxCode === '' ? null : line.taxCode,
+      // Only when given, so keys used before lines had accounts still match.
+      ...(line.accountId === undefined || line.accountId === null
+        ? {}
+        : { accountId: line.accountId }),
     })),
     metadata,
   })
@@ -229,7 +327,7 @@ async function createRow(
 
   const { parties } = useDeps(cx.runtime, deps)
   await parties.get(cx.ctx, input.partyId)
-  const lines = await resolveLines(cx, store, input.currency, input.lines)
+  const lines = await resolveLines(cx, store, type, input.currency, input.lines)
   const subtotalMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0n)
   const taxTotal = lines.reduce((sum, line) => sum + line.taxMinor, 0n)
   const number = numberedAtPost(cx, type, series) ? null : await nextNumber(cx, type, series)
@@ -256,22 +354,7 @@ async function createRow(
     created_at: now.toISOString(),
   }
   await store.table('document').insert(row)
-  for (const [index, line] of lines.entries()) {
-    const lineRow: Omit<DocumentLineRow, 'tenant_id'> = {
-      id: newId(now.getTime()),
-      document_id: row.id,
-      description: line.description,
-      item_id: line.itemId,
-      quantity: line.quantity,
-      unit_price_minor: line.unitPrice.amount,
-      currency: input.currency,
-      amount_minor: line.amountMinor,
-      tax_minor: line.taxMinor,
-      tax_code: line.taxCode,
-      sort_order: BigInt(index),
-    }
-    await store.table('document_line').insert(lineRow)
-  }
+  await insertLines(store, row.id, input.currency, lines, now)
   await store.recordRequest(input.idempotencyKey, hash, row.id, now.toISOString())
   cx.audit({
     action: 'document.created',
@@ -384,15 +467,37 @@ async function postRow(
     tax: Money.of(toBigIntValue(row.tax_minor), row.currency),
     total,
   }
+  // Lines with their own account take their amount out of the role they replace.
+  const ownAccounts = new Map<string, bigint>()
+  for (const line of await store.lines(row.id)) {
+    const accountId = toNullableString(line.account_id)
+    if (accountId === null) continue
+    ownAccounts.set(
+      accountId,
+      (ownAccounts.get(accountId) ?? 0n) + toBigIntValue(line.amount_minor),
+    )
+  }
+  const splitRole = LINE_ACCOUNT_ROLE[type]
+  if (ownAccounts.size > 0 && !legs.some((leg) => leg.role === splitRole)) {
+    throw invalidInput(
+      `Document ${documentLabel(row)} has lines with their own account, but its posting rule has no ${splitRole} leg to take the direction from.`,
+      { documentId: row.id, role: splitRole },
+      `Add a ${splitRole} leg to the ${type} posting rule.`,
+    )
+  }
   const ruleLines: RuleLineInput[] = []
   for (const leg of legs) {
-    const amount = roleAmount(type, leg.role, totals)
+    const direction = leg.direction as RuleLineInput['direction']
+    let amount = roleAmount(type, leg.role, totals)
+    if (leg.role === splitRole) {
+      for (const [accountId, minor] of ownAccounts) {
+        if (minor === 0n) continue
+        ruleLines.push({ accountId, direction, amount: Money.of(minor, row.currency) })
+        amount = amount.minus(Money.of(minor, row.currency))
+      }
+    }
     if (amount.isZero()) continue
-    ruleLines.push({
-      accountId: leg.account_id,
-      direction: leg.direction as RuleLineInput['direction'],
-      amount,
-    })
+    ruleLines.push({ accountId: leg.account_id, direction, amount })
   }
   if (ruleLines.length === 0) {
     throw invalidInput(
@@ -577,6 +682,126 @@ export const createDocument = defineCommand({
     const { row, replayed } = await createRow(cx, store, type, rest, `create:${type}`)
     if (replayed) cx.unchanged('idempotent replay')
     return store.summary(row)
+  },
+})
+
+export const updateDocument = defineCommand({
+  name: 'documents.document.update',
+  permission: 'documents.write',
+  description:
+    'Change a draft: its party, dates, lines or metadata. Fields left out keep their value; lines, when given, replace all the lines and the totals are recomputed. Only drafts change, including one returned to draft by a rejection.',
+  input: s.object({
+    documentId: s.id(),
+    partyId: s.id().optional(),
+    occurredOn: s.date().optional(),
+    dueOn: s.date().nullable().optional(),
+    lines: s.array(lineInput, { min: 1, max: 1000 }).optional(),
+    metadata: s.record(s.json()).optional(),
+  }),
+  async handler(cx, input): Promise<DocumentSummary> {
+    const store = await DocumentsStore.open(cx.runtime, cx.ctx)
+    const row = await store.document(input.documentId, true)
+    if (statusOf(row) !== 'draft') {
+      throw new ErpError({
+        code: knownErrorCodes.CONFLICT,
+        message: `Document ${row.id} is ${statusOf(row)}; only a draft can be changed.`,
+        fix:
+          statusOf(row) === 'pending_approval'
+            ? 'Have it rejected to return it to draft, then change it.'
+            : 'Void it and create a new document instead.',
+        details: { documentId: row.id, status: statusOf(row) },
+      })
+    }
+    const occurredOn = input.occurredOn ?? row.occurred_on
+    const dueOn = input.dueOn === undefined ? row.due_on : input.dueOn
+    if (dueOn !== null && dueOn < occurredOn) {
+      throw invalidInput(`The document is dated ${occurredOn} but due on ${dueOn}, before it.`, {
+        occurredOn,
+        dueOn,
+        path: 'dueOn',
+      })
+    }
+    const changes: Record<string, { from: unknown; to: unknown }> = {}
+    const patch: Partial<DocumentRow> = {}
+    if (input.partyId !== undefined && input.partyId !== row.party_id) {
+      const { parties } = useDeps(cx.runtime, deps)
+      await parties.get(cx.ctx, input.partyId)
+      changes.party_id = { from: row.party_id, to: input.partyId }
+      patch.party_id = input.partyId
+    }
+    if (occurredOn !== row.occurred_on) {
+      changes.occurred_on = { from: row.occurred_on, to: occurredOn }
+      patch.occurred_on = occurredOn
+    }
+    if (dueOn !== row.due_on) {
+      changes.due_on = { from: row.due_on, to: dueOn }
+      patch.due_on = dueOn
+    }
+    if (input.metadata !== undefined) {
+      const metadata = JSON.stringify(input.metadata)
+      if (metadata !== row.metadata_json) {
+        changes.metadata = { from: row.metadata_json, to: metadata }
+        patch.metadata_json = metadata
+      }
+    }
+    let newLines: ResolvedLine[] | null = null
+    if (input.lines !== undefined) {
+      const resolved = await resolveLines(
+        cx,
+        store,
+        row.type as DocumentType,
+        row.currency,
+        input.lines,
+      )
+      const before = (await store.lines(row.id)).map((line) =>
+        lineKey({
+          description: line.description,
+          itemId: toNullableString(line.item_id),
+          quantity: line.quantity,
+          unitPriceMinor: toBigIntValue(line.unit_price_minor),
+          taxCode: toNullableString(line.tax_code),
+          accountId: toNullableString(line.account_id),
+        }),
+      )
+      const after = resolved.map((line) =>
+        lineKey({ ...line, unitPriceMinor: line.unitPrice.amount }),
+      )
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        newLines = resolved
+        const subtotal = resolved.reduce((sum, line) => sum + line.amountMinor, 0n)
+        const tax = resolved.reduce((sum, line) => sum + line.taxMinor, 0n)
+        changes.lines = { from: before.length, to: resolved.length }
+        for (const [field, from, to] of [
+          ['subtotal_minor', toBigIntValue(row.subtotal_minor), subtotal],
+          ['tax_minor', toBigIntValue(row.tax_minor), tax],
+          ['total_minor', toBigIntValue(row.total_minor), subtotal + tax],
+        ] as const) {
+          if (from !== to) changes[field] = { from: from.toString(), to: to.toString() }
+        }
+        patch.subtotal_minor = subtotal
+        patch.tax_minor = tax
+        patch.total_minor = subtotal + tax
+      }
+    }
+    if (Object.keys(changes).length === 0) {
+      cx.unchanged('nothing to change')
+      return store.summary(row)
+    }
+    if (Object.keys(patch).length > 0) {
+      await store.table('document').update().set(patch).where('id', '=', row.id).execute()
+    }
+    if (newLines !== null) {
+      await store.table('document_line').deleteFrom().where('document_id', '=', row.id).execute()
+      await insertLines(store, row.id, row.currency, newLines, cx.runtime.clock.now())
+    }
+    cx.audit({ action: 'document.updated', entityType: 'document', entityId: row.id, changes })
+    cx.emit({
+      type: 'document.updated',
+      payload: { documentId: row.id, fields: Object.keys(changes) },
+      aggregateType: 'document',
+      aggregateId: row.id,
+    })
+    return store.summary(await store.document(row.id))
   },
 })
 
@@ -1012,6 +1237,7 @@ export const documentsCommands = [
   createTaxCode,
   createPostingRule,
   createDocument,
+  updateDocument,
   issueDocument,
   submitDocument,
   approveDocument,

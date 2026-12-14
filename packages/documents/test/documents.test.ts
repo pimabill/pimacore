@@ -247,6 +247,91 @@ describe('documents service', () => {
     expect(latest?.id).not.toBe(request?.id)
   })
 
+  it('edits a draft, fixes a rejected one, and refuses edits once it leaves draft', async () => {
+    const booted = await bootDocuments()
+    const { erp, documents } = booted
+    const ctx = documentsCtx('u_maker')
+    const s = await setup(booted)
+    const other = await erp.parties.create(ctx, {
+      kind: 'organisation',
+      displayName: 'Other Buyer Ltd',
+      roles: ['customer'],
+    })
+    const draft = await documents.createDraft(ctx, 'invoice', {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      dueOn: '2026-07-15',
+      idempotencyKey: 'draft-edit',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(100_000n, 'UGX') }],
+    })
+
+    const edited = await documents.updateDraft(ctx, draft.id, {
+      partyId: other.id,
+      occurredOn: '2026-06-16',
+      dueOn: null,
+      lines: [
+        {
+          description: 'Design',
+          quantity: '2',
+          unitPrice: Money.of(150_000n, 'UGX'),
+          taxCode: 'VAT18',
+        },
+        { description: 'Hosting', quantity: '1', unitPrice: Money.of(50_000n, 'UGX') },
+      ],
+    })
+    expect(edited.partyId).toBe(other.id)
+    expect([edited.occurredOn, edited.dueOn]).toEqual(['2026-06-16', null])
+    expect(edited.lines.map((l) => l.description)).toEqual(['Design', 'Hosting'])
+    expect([edited.subtotal.amount, edited.tax.amount, edited.total.amount]).toEqual([
+      350_000n,
+      54_000n,
+      404_000n,
+    ])
+    expect((await documents.get(ctx, draft.id)).total.amount).toBe(404_000n)
+
+    // Only the fields given change.
+    const datedOnly = await documents.updateDraft(ctx, draft.id, { dueOn: '2026-07-31' })
+    expect(datedOnly.lines).toHaveLength(2)
+    expect(datedOnly.dueOn).toBe('2026-07-31')
+    await expect(
+      documents.updateDraft(ctx, draft.id, { dueOn: '2026-06-01' }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+
+    // Rejected documents go back to draft, so they can be corrected and resubmitted.
+    await documents.submitForApproval(ctx, draft.id)
+    await expect(
+      documents.updateDraft(ctx, draft.id, { occurredOn: '2026-06-20' }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    await documents.reject(documentsCtx('u_checker'), draft.id, 'Hosting is billed separately')
+    const fixed = await documents.updateDraft(ctx, draft.id, {
+      lines: [
+        {
+          description: 'Design',
+          quantity: '2',
+          unitPrice: Money.of(150_000n, 'UGX'),
+          taxCode: 'VAT18',
+        },
+      ],
+    })
+    expect(fixed.total.amount).toBe(354_000n)
+    await documents.submitForApproval(ctx, draft.id)
+    await documents.approve(documentsCtx('u_checker'), draft.id)
+    const posted = await documents.post(ctx, draft.id)
+    expect(posted.status).toBe('posted')
+    await expect(
+      documents.updateDraft(ctx, draft.id, { dueOn: '2026-08-01' }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+    })
+
+    const timeline = await erp.audit.timeline(ctx, 'document', draft.id)
+    expect(timeline.filter((e) => e.action === 'document.updated')).toHaveLength(3)
+    expect((await documents.verify(ctx)).valid).toBe(true)
+  })
+
   it('void reverses the journal exactly once and refuses allocated documents', async () => {
     const booted = await bootDocuments()
     expect(booted).not.toBeNull()
@@ -308,6 +393,111 @@ describe('documents service', () => {
     await expect(
       booted.settle.applyAllocation(ctx, bill.id, Money.of(100n, 'UGX'), 'someone-else'),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
+  it('posts a line to its own account instead of the rule account', async () => {
+    const booted = await bootDocuments()
+    expect(booted).not.toBeNull()
+    const { erp, documents } = booted
+    const ctx = documentsCtx()
+    const s = await setup(booted)
+    const training = await erp.ledger.createAccount(ctx, {
+      code: '4100',
+      name: 'Training income',
+      type: 'income',
+      normalBalance: 'credit',
+      currency: 'UGX',
+    })
+    const travel = await erp.ledger.createAccount(ctx, {
+      code: '5200',
+      name: 'Travel',
+      type: 'expense',
+      normalBalance: 'debit',
+      currency: 'UGX',
+    })
+    const invoice = await documents.createDraft(ctx, 'invoice', {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'split-invoice',
+      lines: [
+        {
+          description: 'Consulting',
+          quantity: '1',
+          unitPrice: Money.of(100000n, 'UGX'),
+          taxCode: 'VAT18',
+        },
+        {
+          description: 'Workshop',
+          quantity: '2',
+          unitPrice: Money.of(30000n, 'UGX'),
+          taxCode: 'VAT18',
+          accountId: training.id,
+        },
+      ],
+    })
+    expect(invoice.lines.map((l) => l.accountId)).toEqual([null, training.id])
+    await documents.post(ctx, invoice.id)
+    const bill = await documents.createDraft(ctx, 'bill', {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'split-bill',
+      lines: [
+        { description: 'Rent', quantity: '1', unitPrice: Money.of(50000n, 'UGX') },
+        {
+          description: 'Flights',
+          quantity: '1',
+          unitPrice: Money.of(20000n, 'UGX'),
+          accountId: travel.id,
+        },
+      ],
+    })
+    await documents.post(ctx, bill.id)
+    const balance = async (id: string) =>
+      (await erp.ledger.balanceAsOf(ctx, id, '2026-12-31', 'UGX')).amount
+    expect(await balance(s.revenueId)).toBe('-100000')
+    expect(await balance(training.id)).toBe('-60000')
+    expect(await balance(s.taxId)).toBe('-28800')
+    expect(await balance(s.receivableId)).toBe('188800')
+    expect(await balance(s.expenseId)).toBe('50000')
+    expect(await balance(travel.id)).toBe('20000')
+    expect(await balance(s.payableId)).toBe('-70000')
+    expect((await erp.ledger.verify(ctx)).valid).toBe(true)
+    expect((await documents.verify(ctx)).valid).toBe(true)
+
+    const line = { description: 'X', quantity: '1', unitPrice: Money.of(1000n, 'UGX') }
+    const draft = (accountId: string, key: string) =>
+      documents.createDraft(ctx, 'invoice', {
+        partyId: s.partyId,
+        currency: 'UGX',
+        occurredOn: '2026-06-15',
+        idempotencyKey: key,
+        lines: [{ ...line, accountId }],
+      })
+    await expect(draft('01HZZZZZZZZZZZZZZZZZZZZZZZ', 'missing-account')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    })
+    const usd = await erp.ledger.createAccount(ctx, {
+      code: '4200',
+      name: 'Export income',
+      type: 'income',
+      normalBalance: 'credit',
+      currency: 'USD',
+    })
+    await expect(draft(usd.id, 'wrong-currency')).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      details: { path: 'lines[0].accountId' },
+    })
+    await expect(
+      documents.createDraft(ctx, 'receipt', {
+        partyId: s.partyId,
+        currency: 'UGX',
+        occurredOn: '2026-06-15',
+        idempotencyKey: 'receipt-account',
+        lines: [{ ...line, accountId: training.id }],
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT', details: { path: 'lines[0].accountId' } })
   })
 
   it('validates party, tax code, items, quantities and currencies', async () => {

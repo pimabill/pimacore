@@ -106,12 +106,70 @@ export interface Journal {
   readonly periodId: string
   readonly status: JournalStatus
   readonly reversalOf: string | null
+  /** The journal that reversed this one; null while it stands. */
+  readonly reversedBy: string | null
   readonly rate: string | null
   readonly source: JournalSource | null
   readonly postedAt: string
   readonly postedBy: string
   readonly ruleId: string | null
   readonly ruleVersion: number | null
+}
+
+export interface ListJournalsFilter {
+  /** Only journals with a line on this account. */
+  readonly accountId?: string
+  /** Inclusive, on the journal's date. */
+  readonly from?: string
+  /** Inclusive, on the journal's date. */
+  readonly to?: string
+  readonly series?: string
+  readonly sourceType?: string
+  readonly sourceId?: string
+  readonly status?: JournalStatus
+  /** 1 to 500; default 100. */
+  readonly limit?: number
+  readonly offset?: number
+}
+
+export interface AccountActivityInput {
+  readonly accountId: string
+  /** First day, inclusive. */
+  readonly from: string
+  /** Last day, inclusive. */
+  readonly to: string
+  /** Required for an account that accepts more than one currency. */
+  readonly currency?: string
+}
+
+/** One line on the account, with the balance after it. Amounts are signed: debit positive. */
+export interface AccountActivityLine {
+  readonly journalId: string
+  readonly series: string
+  readonly number: string
+  readonly occurredOn: string
+  readonly source: JournalSource | null
+  readonly memo: string | null
+  readonly amount: Money
+  readonly balance: Money
+}
+
+/** An account's lines over a date range, from its opening to its closing balance. */
+export interface AccountActivity {
+  readonly accountId: string
+  readonly currency: string
+  readonly from: string
+  readonly to: string
+  /** The balance at the end of the day before `from`. */
+  readonly opening: Money
+  /** The sum of the debit lines. */
+  readonly debits: Money
+  /** The sum of the credit lines, as a positive amount. */
+  readonly credits: Money
+  /** The balance at the end of `to`. */
+  readonly closing: Money
+  /** In date order, then the order they were posted. */
+  readonly lines: readonly AccountActivityLine[]
 }
 
 export interface AccountBalance {

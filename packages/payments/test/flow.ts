@@ -121,6 +121,13 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
     occurredOn,
     idempotencyKey: 'e2e-invoice',
     lines: [
+      { description: 'Consulting', quantity: '1', unitPrice: Money.fromDecimal('90000', currency) },
+      { description: 'Travel', quantity: '1', unitPrice: Money.fromDecimal('20000', currency) },
+    ],
+  })
+  // Corrected before it is submitted: one line, at the agreed price, with VAT.
+  const corrected = await erp.documents.updateDraft(maker, draft.id, {
+    lines: [
       {
         description: 'Consulting',
         quantity: '1',
@@ -129,6 +136,11 @@ export async function runBusinessFlow(erp: Erp<PaymentsErpModules>): Promise<Bus
       },
     ],
   })
+  if (corrected.lines.length !== 1 || corrected.total.amount !== 118000n) {
+    throw new Error(
+      `draft edit gave ${corrected.lines.length} lines, total ${corrected.total.amount}`,
+    )
+  }
   const submitted = await erp.documents.submitForApproval(maker, draft.id)
   if (submitted.status !== 'pending_approval') {
     throw new Error(`expected pending_approval, got ${submitted.status}`)

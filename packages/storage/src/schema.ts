@@ -447,3 +447,45 @@ export function tableMigrations(
   for (const index of def.indexes) steps.push(indexStep(index, 'index'))
   return steps
 }
+
+/**
+ * A migration step that adds one column to an existing table: the way to
+ * grow a released table, since its create step must not change. The column
+ * must be nullable or carry a default, so existing rows stay valid.
+ */
+export function addColumnMigration(
+  tableName: string,
+  column: ColumnDef,
+  options: TableMigrationOptions = {},
+): MigrationStep {
+  if (column.notNull && column.defaultValue === undefined) {
+    throw invalidInput(
+      `Column ${tableName}.${column.name} is NOT NULL without a default; existing rows would have no value.`,
+      { table: tableName, column: column.name },
+      'Make the column nullable, or give it a default.',
+    )
+  }
+  return {
+    id: `${tableName}.column.${column.name}`,
+    compile: (kind, { schema: compileSchema }) => {
+      const engine = ENGINE_FOR_KIND[kind]
+      const schema = options.schema ?? compileSchema
+      const base = compileKysely(engine)
+      const db = schema === undefined ? base : base.withSchema(schema)
+      const type = columnTypeSql(column.kind, engine)
+      const defaultValue = column.defaultValue
+      const up = db.schema
+        .alterTable(tableName)
+        .addColumn(column.name, sql.raw(type), (cb) => {
+          let next = cb
+          if (defaultValue !== undefined)
+            next = next.defaultTo(sql.raw(defaultLiteral(engine, defaultValue)))
+          if (column.notNull) next = next.notNull()
+          return next
+        })
+        .compile().sql
+      const down = db.schema.alterTable(tableName).dropColumn(column.name).compile().sql
+      return { up, down }
+    },
+  }
+}

@@ -5,6 +5,7 @@ import {
   ErpError,
   invalidInput,
   knownErrorCodes,
+  Money,
   newId,
   type PublicOperations,
   SERIES_PATTERN,
@@ -39,6 +40,8 @@ import {
 } from './store'
 import type {
   Account,
+  AccountActivity,
+  AccountActivityLine,
   AccountBalance,
   AccountType,
   BalanceSheet,
@@ -352,7 +355,8 @@ async function writeJournal(
   const prior = await store.priorIdempotent(input.idempotencyKey, input.hash)
   if (prior !== null) {
     cx.unchanged('idempotent replay')
-    return { journal: rowToJournal(prior), replayed: true }
+    const [journal] = await store.toJournals([prior])
+    return { journal: journal ?? rowToJournal(prior, null), replayed: true }
   }
 
   const period = await store.openPeriodFor(input.occurredOn)
@@ -480,7 +484,7 @@ async function writeJournal(
     aggregateId: journalId,
   })
 
-  return { journal: rowToJournal({ ...journalRow, status: 'posted' }), replayed: false }
+  return { journal: rowToJournal({ ...journalRow, status: 'posted' }, null), replayed: false }
 }
 
 export const postJournal = defineCommand({
@@ -575,7 +579,8 @@ export const reverseJournal = defineCommand({
     const prior = await store.priorIdempotent(input.idempotencyKey, hash)
     if (prior !== null) {
       cx.unchanged('idempotent replay')
-      return { journal: rowToJournal(prior), replayed: true }
+      const [journal] = await store.toJournals([prior])
+      return { journal: journal ?? rowToJournal(prior, null), replayed: true }
     }
     if (original.status === 'reversed') {
       throw new ErpError({
@@ -683,7 +688,49 @@ export const getJournal = defineQuery({
   input: s.object({ journalId: s.id() }),
   async handler(cx, input): Promise<Journal> {
     const store = await LedgerStore.open(cx.runtime, cx.ctx)
-    return rowToJournal(await store.journal(input.journalId))
+    const [journal] = await store.toJournals([await store.journal(input.journalId)])
+    if (journal === undefined) throw new Error('unreachable: a journal read returned no journal')
+    return journal
+  },
+})
+
+export const listJournals = defineQuery({
+  name: 'ledger.journal.list',
+  permission: 'ledger.read',
+  description:
+    'Journal headers, newest first: all of them, or those touching an account, in a date range, a series, from a source or with a status. At most 500 a page.',
+  input: s.object({
+    accountId: s.id().optional(),
+    from: s.date().optional(),
+    to: s.date().optional(),
+    series: s.string({ min: 1, max: 32 }).optional(),
+    sourceType: s.string({ min: 1, max: 64 }).optional(),
+    sourceId: s.string({ min: 1, max: 64 }).optional(),
+    status: s.enum(['pending', 'posted', 'reversed']).optional(),
+    limit: s.integer({ min: 1, max: 500 }).optional(),
+    offset: s.integer({ min: 0 }).optional(),
+  }),
+  async handler(cx, input): Promise<Journal[]> {
+    if (input.from !== undefined && input.to !== undefined && input.from > input.to) {
+      throw invalidInput(`from (${input.from}) is after to (${input.to}).`, {
+        from: input.from,
+        to: input.to,
+      })
+    }
+    const store = await LedgerStore.open(cx.runtime, cx.ctx)
+    if (input.accountId !== undefined) await store.account(input.accountId)
+    const rows = await store.journals({
+      ...(input.accountId === undefined ? {} : { accountId: input.accountId }),
+      ...(input.from === undefined ? {} : { from: input.from }),
+      ...(input.to === undefined ? {} : { to: input.to }),
+      ...(input.series === undefined ? {} : { series: input.series }),
+      ...(input.sourceType === undefined ? {} : { sourceType: input.sourceType }),
+      ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId }),
+      ...(input.status === undefined ? {} : { status: input.status }),
+      limit: input.limit ?? 100,
+      offset: input.offset ?? 0,
+    })
+    return store.toJournals(rows)
   },
 })
 
@@ -715,16 +762,97 @@ export const balanceAsOf = defineQuery({
         { accountId: input.accountId },
       )
     }
-    const snapshot = await store.latestSnapshot(input.accountId, currency, input.asOf)
-    let total = snapshot === undefined ? 0n : toBigIntValue(snapshot.balance_minor)
-    const lines = await store.fetchLines({
-      asOf: input.asOf,
+    const total = await accountBalanceAt(store, input.accountId, currency, input.asOf)
+    return { accountId: input.accountId, currency, amount: total.toString() }
+  },
+})
+
+/** The signed balance of one account in one currency at the end of a date. */
+async function accountBalanceAt(
+  store: LedgerStore,
+  accountId: string,
+  currency: string,
+  asOf: string,
+): Promise<bigint> {
+  const snapshot = await store.latestSnapshot(accountId, currency, asOf)
+  let total = snapshot === undefined ? 0n : toBigIntValue(snapshot.balance_minor)
+  const lines = await store.fetchLines({
+    asOf,
+    accountId,
+    currency,
+    ...(snapshot === undefined ? {} : { after: snapshot.as_of }),
+  })
+  for (const line of lines) total += line.amountMinor
+  return total
+}
+
+function dayBefore(date: string): string {
+  const day = new Date(`${date}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
+}
+
+export const accountActivity = defineQuery({
+  name: 'ledger.account.activity',
+  permission: 'ledger.read',
+  description:
+    "An account's lines between two dates with a running balance, from the opening balance to the closing one. Multi-currency accounts need the currency.",
+  input: s.object({
+    accountId: s.id(),
+    from: s.date(),
+    to: s.date(),
+    currency: s.currency().optional(),
+  }),
+  async handler(cx, input): Promise<AccountActivity> {
+    if (input.from > input.to) {
+      throw invalidInput(`from (${input.from}) is after to (${input.to}).`, {
+        from: input.from,
+        to: input.to,
+      })
+    }
+    const store = await LedgerStore.open(cx.runtime, cx.ctx)
+    const account = await store.account(input.accountId)
+    const currency = input.currency ?? toNullableString(account.currency)
+    if (currency === null) {
+      throw invalidInput(
+        `Account ${account.code} accepts more than one currency; pass the currency to read its activity.`,
+        { accountId: input.accountId },
+      )
+    }
+    const opening = await accountBalanceAt(store, input.accountId, currency, dayBefore(input.from))
+    let balance = opening
+    let debits = 0n
+    let credits = 0n
+    const lines: AccountActivityLine[] = []
+    for (const row of await store.activity(input.accountId, currency, input.from, input.to)) {
+      balance += row.amountMinor
+      if (row.amountMinor > 0n) debits += row.amountMinor
+      else credits -= row.amountMinor
+      lines.push({
+        journalId: row.journalId,
+        series: row.series,
+        number: row.number,
+        occurredOn: row.occurredOn,
+        source:
+          row.sourceType === null || row.sourceId === null
+            ? null
+            : { type: row.sourceType, id: row.sourceId },
+        memo: row.memo,
+        amount: Money.of(row.amountMinor, currency),
+        balance: Money.of(balance, currency),
+      })
+    }
+    return {
       accountId: input.accountId,
       currency,
-      ...(snapshot === undefined ? {} : { after: snapshot.as_of }),
-    })
-    for (const line of lines) total += line.amountMinor
-    return { accountId: input.accountId, currency, amount: total.toString() }
+      from: input.from,
+      to: input.to,
+      opening: Money.of(opening, currency),
+      debits: Money.of(debits, currency),
+      credits: Money.of(credits, currency),
+      closing: Money.of(balance, currency),
+      lines,
+    }
   },
 })
 
@@ -885,6 +1013,8 @@ export const ledgerQueries = [
   listPeriods,
   getJournal,
   getJournalLines,
+  listJournals,
+  accountActivity,
   balanceAsOf,
   trialBalance,
   profitAndLossReport,

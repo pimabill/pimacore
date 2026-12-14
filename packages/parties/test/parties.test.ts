@@ -80,6 +80,30 @@ describe('parties service', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' })
   })
 
+  it('adds an address and a contact with only the fields they require', async () => {
+    const booted = await bootParties()
+    expect(booted).not.toBeNull()
+    const { parties } = booted
+    const ctx = partiesCtx()
+    const party = await parties.create(ctx, {
+      kind: 'person',
+      displayName: 'Grace Atim',
+      roles: ['customer'],
+    })
+    const address = await parties.addAddress(ctx, party.id, {
+      kind: 'billing',
+      line1: 'Plot 9, Kisaasi Road',
+      city: 'Kampala',
+      country: 'UG',
+    })
+    expect([address.line2, address.region, address.postalCode]).toEqual([null, null, null])
+    const contact = await parties.addContact(ctx, party.id, {
+      kind: 'phone',
+      value: '+256 701 552 964',
+    })
+    expect(contact.label).toBeNull()
+  })
+
   it('rejects invalid kinds, roles and missing permissions', async () => {
     const booted = await bootParties()
     expect(booted).not.toBeNull()

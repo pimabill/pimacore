@@ -21,6 +21,11 @@ export interface DocumentLineInput {
   readonly quantity: string
   readonly unitPrice: Money
   readonly taxCode?: string | null
+  /**
+   * Post this line's amount to this account instead of the posting rule's
+   * revenue (invoice, credit note) or expense (bill) account. Not on receipts.
+   */
+  readonly accountId?: string | null
 }
 
 export interface CreateDocumentInput {
@@ -38,6 +43,17 @@ export interface CreateDocumentInput {
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 
+/** Changes to a draft. Fields left out keep their value. */
+export interface UpdateDraftInput {
+  readonly partyId?: string
+  readonly occurredOn?: string
+  /** Null makes it due on its date. */
+  readonly dueOn?: string | null
+  /** Replaces every line; the totals are recomputed. */
+  readonly lines?: readonly DocumentLineInput[]
+  readonly metadata?: Readonly<Record<string, unknown>>
+}
+
 export interface DocumentLine {
   readonly description: string
   readonly itemId: string | null
@@ -46,6 +62,8 @@ export interface DocumentLine {
   readonly amount: Money
   readonly tax: Money
   readonly taxCode: string | null
+  /** The account this line posts to in place of the rule's; null uses the rule's. */
+  readonly accountId: string | null
 }
 
 export interface DocumentSummary {

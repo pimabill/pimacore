@@ -42,15 +42,17 @@ Operations defined as commands go further: each runs inside a savepoint, so if i
 
 Writes that can race (posting, issuing, allocating) are idempotent by key. When two transactions collide, one wins and the other fails with `RETRYABLE_CONFLICT` (`error.retryable === true`). Roll back and retry the **whole** transaction: the retry replays the winner's result instead of writing twice.
 
+`retryTransaction` does this. Give it a function that begins and finishes the transaction, so every attempt starts from scratch:
+
 ```ts
-for (let attempt = 1; ; attempt++) {
-  try {
-    return await inTransaction((tx) => erp.withTx(tx).ledger.post(ctx, input))
-  } catch (error) {
-    if (!isErpError(error) || !error.retryable || attempt === 3) throw error
-  }
-}
+import { retryTransaction } from 'pimacore'
+
+const result = await retryTransaction(() =>
+  inTransaction((tx) => erp.withTx(tx).ledger.post(ctx, input)),
+)
 ```
+
+It runs the transaction up to four times in all, with a short pause between attempts, and throws any other error at once. Change the count with `{ attempts }` and the pause with `{ delayMs: (retry) => milliseconds }`.
 
 ## Outside a transaction
 

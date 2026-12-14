@@ -1,0 +1,50 @@
+---
+title: Documents
+description: Edit drafts, post lines to their own accounts, and void posted documents.
+---
+
+Quotes, orders, invoices, bills, credit notes and receipts are documents. A document starts as a draft and changes only through the commands below. Invoices, bills, credit notes and receipts post to the ledger with their posting rule.
+
+## Edit a draft
+
+Change a draft's party, dates, lines or metadata with `updateDraft`. Fields you leave out keep their value. Lines, when given, replace all of the draft's lines, and the totals are recomputed:
+
+```ts
+const draft = await erp.documents.updateDraft(ctx, draftId, {
+  dueOn: '2026-07-15',
+  lines: [{ description: 'Consulting', quantity: '2', unitPrice: Money.fromDecimal('100000', 'UGX'), taxCode: 'VAT18' }],
+})
+```
+
+Only drafts change. A document waiting for approval is returned to draft by `reject`, and can be edited and submitted again. Once approved, posted or void, an edit fails with `CONFLICT`. Correct a posted document with a credit note, or void it.
+
+## Post a line to its own account
+
+By default every line's amount posts to the posting rule's revenue account (invoices and credit notes) or expense account (bills). Give a line an `accountId` to post it somewhere else:
+
+```ts
+await erp.documents.createDraft(ctx, 'invoice', {
+  partyId: customer.id,
+  currency: 'UGX',
+  idempotencyKey: 'invoice-1043',
+  lines: [
+    { description: 'Consulting', quantity: '1', unitPrice: Money.fromDecimal('100000', 'UGX') },
+    { description: 'Workshop seats', quantity: '2', unitPrice: Money.fromDecimal('30000', 'UGX'), accountId: training.id },
+  ],
+})
+```
+
+The workshop's 60,000 posts to `training`, the consulting to the rule's revenue account, and tax and the receivable as the rule says. The line's account takes the direction of the rule leg it replaces, so the rule still needs that leg. The account must accept postings and be kept in the document's currency, or in any currency. Receipts post only by their rule and refuse a line account.
+
+## Void a posted document
+
+```ts
+await erp.documents.void(ctx, invoiceId, 'Issued to the wrong customer')
+```
+
+Voiding a posted document reverses its journal, dated the document's own date unless you pass another as the fourth argument. A document with payments allocated to it cannot be voided until they are unallocated. Find the reversal from the document's journal:
+
+```ts
+const journal = await erp.ledger.getJournal(ctx, document.journalId)
+journal.reversedBy // id of the reversing journal
+```

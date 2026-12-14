@@ -1,4 +1,4 @@
-import { col, sql, type TableDef, table } from '@pimacore/storage'
+import { type ColumnDef, col, sql, type TableDef, table } from '@pimacore/storage'
 
 export const documentTable: TableDef = table('document', (t) => {
   t.column(col.text('tenant_id').notNull())
@@ -50,6 +50,15 @@ export const documentLineTable: TableDef = table('document_line', (t) => {
   t.index('ix_document_line_document', ['tenant_id', 'document_id', 'sort_order'])
   t.foreignKey(['tenant_id', 'document_id'], 'document', ['tenant_id', 'id'])
 })
+
+/**
+ * Columns added to tables after their first release, each its own
+ * migration step. The table definitions above stay as they were released.
+ */
+export const documentsAddedColumns: readonly { table: string; column: ColumnDef }[] = [
+  // A line may post to its own revenue or expense account instead of the rule's.
+  { table: 'document_line', column: col.text('account_id').build() },
+]
 
 export const documentLinkTable: TableDef = table('document_link', (t) => {
   t.column(col.text('tenant_id').notNull())

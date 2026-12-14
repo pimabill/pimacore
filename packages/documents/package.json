@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/documents",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Quotes, orders, invoices, bills, credit notes and receipts",
   "keywords": [
     "typescript",

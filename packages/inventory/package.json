@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/inventory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stock by location with moving-average cost: receipts, issues, transfers and counts, posted to the ledger and kept in step with invoices and bills",
   "keywords": [
     "typescript",

@@ -1,5 +1,17 @@
 # @pimacore/invoice
 
+## 0.2.0
+
+### Minor Changes
+
+- f7ee36c: Draft lines carry an optional `accountId`. `draftToRequest` sends it, and `draftFromDocument` keeps it, so a line that posts to its own account survives editing.
+
+### Patch Changes
+
+- Updated dependencies [4baf641]
+  - @pimacore/core@0.2.0
+  - @pimacore/ui-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

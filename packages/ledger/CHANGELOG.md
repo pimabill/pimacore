@@ -1,5 +1,30 @@
 # @pimacore/ledger
 
+## 0.2.0
+
+### Minor Changes
+
+- 4baf641: Drafts can be edited: `documents.updateDraft` (`documents.document.update`) changes a draft's party, dates, lines or metadata and recomputes its totals. A document returned to draft by a rejection can be corrected and submitted again.
+  
+  A document line can name its own `accountId`. Its amount posts there instead of the posting rule's revenue account (invoices, credit notes) or expense account (bills). Run `erp.migrate()` after upgrading: it adds the column for this.
+  
+  `addColumnMigration` adds a column to a released table as a new migration step.
+- d38a48b: New `@pimacore/inventory` module: stock by location at moving-average cost. Receipts, issues, transfers, counts and reversals are posted to the ledger in the same transaction. Posted and voided invoices and bills move the stock of tracked items. Quantities are exact to six decimal places. `inventory.verify` reconciles stock value to the inventory account. The umbrella package exports `inventory` and `INSUFFICIENT_STOCK`.
+  
+  The ledger's internal API, used by other modules, adds `balanceAsOf`.
+- 4baf641: `ledger.listJournals` (`ledger.journal.list`) lists journals, newest first, by account, dates, source or status. `ledger.accountActivity` (`ledger.account.activity`) returns an account's opening balance, its lines with a running balance, and its closing balance over a period. Every journal now has `reversedBy`, the id of the journal that reversed it.
+
+### Patch Changes
+
+- add1fbf: A journal now keeps the `memo` it was posted with, and returns it on `Journal`. Earlier it was accepted and dropped. A reversal's memo reads "Reversal of" and the original's number, and account activity shows the journal's memo on lines that have none of their own. Run `erp.migrate()` after upgrading: it adds the column for this. Journals posted before then have no memo.
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/storage@0.2.0
+  - @pimacore/core@0.2.0
+  - @pimacore/audit@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

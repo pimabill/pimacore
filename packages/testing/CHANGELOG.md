@@ -1,5 +1,21 @@
 # @pimacore/testing
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [d38a48b]
+- Updated dependencies [add1fbf]
+- Updated dependencies [4baf641]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/ledger@0.2.0
+  - @pimacore/storage@0.2.0
+  - @pimacore/core@0.2.0
+  - @pimacore/audit@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

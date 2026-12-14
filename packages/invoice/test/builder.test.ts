@@ -4,6 +4,7 @@ import {
   computeInvoice,
   createInvoiceDraft,
   draftDocument,
+  draftFromDocument,
   draftToRequest,
   invoiceDraftReducer,
   invoiceView,
@@ -163,6 +164,29 @@ describe('invoice draft', () => {
       metadata: { project: 'apollo', notes: 'Thanks' },
     })
     expect(ErpError).toBeDefined()
+  })
+
+  it('carries a line account to the request and back from a document', () => {
+    let draft = createInvoiceDraft({
+      currency: 'USD',
+      partyId: 'p1',
+      lines: 0,
+      locale: 'en-US',
+      occurredOn: '2026-03-01',
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Seats', unitPrice: '10', accountId: 'acc_training' },
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Work', unitPrice: '20' },
+    })
+    const request = draftToRequest(draft, { idempotencyKey: 'k' })
+    expect(request.lines[0]).toMatchObject({ description: 'Seats', accountId: 'acc_training' })
+    expect(request.lines[1]).not.toHaveProperty('accountId')
+    const copy = draftFromDocument({ ...request, lines: request.lines })
+    expect(copy.lines.map((line) => line.accountId ?? null)).toEqual(['acc_training', null])
   })
 
   it('previews a draft as a document, leaving out lines not yet readable', () => {

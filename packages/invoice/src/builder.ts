@@ -20,6 +20,8 @@ export interface DraftLine {
   /** As typed, e.g. `1,250.00`, in the builder's locale. */
   readonly unitPrice: string
   readonly taxCode: string | null
+  /** Post this line to its own revenue or expense account instead of the posting rule's. */
+  readonly accountId?: string | null
 }
 
 /**
@@ -348,6 +350,7 @@ export interface CreateDocumentRequest {
     readonly quantity: string
     readonly unitPrice: Money
     readonly taxCode: string | null
+    readonly accountId?: string
   }[]
   readonly metadata: Readonly<Record<string, unknown>>
 }
@@ -397,6 +400,9 @@ export function draftToRequest(
         quantity: normaliseQuantity(line.quantity, locale) ?? '0',
         unitPrice: price.value,
         taxCode: line.taxCode === '' ? null : line.taxCode,
+        ...(line.accountId === undefined || line.accountId === null || line.accountId === ''
+          ? {}
+          : { accountId: line.accountId }),
       }
     }),
     metadata,
@@ -415,6 +421,7 @@ export interface DocumentLike {
     readonly quantity: string
     readonly unitPrice: Money
     readonly taxCode: string | null
+    readonly accountId?: string | null
   }[]
 }
 
@@ -458,6 +465,7 @@ export function draftFromDocument(
         quantity: quantityText(line.quantity, draft.locale),
         unitPrice: priceText(line.unitPrice, draft.locale),
         taxCode: line.taxCode,
+        accountId: line.accountId ?? null,
       },
     })
   }

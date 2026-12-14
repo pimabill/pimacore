@@ -82,6 +82,7 @@ export type PimaCoreOperations = import('@pimacore/approvals').ApprovalsOperatio
   import('@pimacore/catalog').CatalogOperations &
   import('@pimacore/documents').DocumentsOperations &
   import('@pimacore/fields').FieldsOperations &
+  import('@pimacore/inventory').InventoryOperations &
   import('@pimacore/ledger').LedgerOperations &
   import('@pimacore/parties').PartiesOperations &
   import('@pimacore/payments').PaymentsOperations &

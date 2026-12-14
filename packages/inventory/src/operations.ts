@@ -12,6 +12,7 @@ import {
   Money,
   newId,
   optionalDep,
+  type PublicOperations,
   s,
   useDeps,
 } from '@pimacore/core'
@@ -718,3 +719,16 @@ export const getMove = defineQuery({
 })
 
 export const inventoryQueries = [listLocations, listStockItems, stockLevels, listMoves, getMove]
+
+/** The inventory module's public operations by name, with their input and result types, for typed clients. */
+export type InventoryOperations = PublicOperations<
+  | typeof createLocation
+  | typeof trackItem
+  | ReturnType<typeof inventoryOperations>['receive']
+  | ReturnType<typeof inventoryOperations>['issue']
+  | ReturnType<typeof inventoryOperations>['transfer']
+  | ReturnType<typeof inventoryOperations>['count']
+  | ReturnType<typeof inventoryOperations>['reverse']
+  | ReturnType<typeof inventoryOperations>['verify']
+  | (typeof inventoryQueries)[number]
+>

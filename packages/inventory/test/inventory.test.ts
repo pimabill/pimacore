@@ -81,3 +81,35 @@ describe('inventory on sqlite', () => {
     }
   })
 })
+
+describe('typed operations', () => {
+  it('describes every public inventory operation for typed clients', async () => {
+    type Ops = import('../src/index').InventoryOperations
+    const names: (keyof Ops)[] = [
+      'inventory.location.create',
+      'inventory.location.list',
+      'inventory.item.track',
+      'inventory.item.list',
+      'inventory.stock.receive',
+      'inventory.stock.issue',
+      'inventory.stock.transfer',
+      'inventory.stock.count',
+      'inventory.stock.levels',
+      'inventory.move.reverse',
+      'inventory.move.list',
+      'inventory.move.get',
+      'inventory.verify',
+    ]
+    const { erp, db } = await bootInventory()
+    try {
+      const described = erp
+        .describe()
+        .operations.filter((op) => op.module === 'inventory')
+        .map((op) => op.name)
+        .sort()
+      expect(described).toEqual([...names].sort())
+    } finally {
+      await db.close()
+    }
+  })
+})

@@ -23,8 +23,32 @@ function shape(error: unknown): DriverErrorShape {
   return error as DriverErrorShape
 }
 
-/** True when the error is a unique-constraint violation on any engine. */
+/**
+ * The error and the errors it wraps. Query builders and ORMs rethrow driver
+ * errors as their own, keeping the original as `cause`; the driver's code is
+ * on that original.
+ */
+function chain(error: unknown): unknown[] {
+  const errors: unknown[] = []
+  let current = error
+  while (
+    typeof current === 'object' &&
+    current !== null &&
+    !errors.includes(current) &&
+    errors.length < 8
+  ) {
+    errors.push(current)
+    current = (current as { cause?: unknown }).cause
+  }
+  return errors
+}
+
+/** True when the error, or an error it wraps, is a unique-constraint violation on any engine. */
 export function isUniqueViolation(error: unknown): boolean {
+  return chain(error).some(isUniqueViolationItself)
+}
+
+function isUniqueViolationItself(error: unknown): boolean {
   const { code, errno, message } = shape(error)
   if (code === '23505') return true // postgres unique_violation
   if (code === 'ER_DUP_ENTRY' || errno === 1062) return true // mysql
@@ -36,8 +60,12 @@ export function isUniqueViolation(error: unknown): boolean {
   )
 }
 
-/** True when DDL failed only because the object already exists (resume-safe). */
+/** True when DDL failed only because the object already exists (resume-safe), looking through wrappers. */
 export function isAlreadyExistsError(error: unknown): boolean {
+  return chain(error).some(isAlreadyExistsItself)
+}
+
+function isAlreadyExistsItself(error: unknown): boolean {
   const { code, errno, message } = shape(error)
   if (code === '42P07' || code === '42710') return true // postgres table/index exists
   if (code === 'ER_TABLE_EXISTS_ERROR' || code === 'ER_DUP_KEYNAME') return true // mysql

@@ -5,6 +5,7 @@ import {
   defineQuery,
   ErpError,
   invalidInput,
+  isErpError,
   knownErrorCodes,
   Money,
   newId,
@@ -144,15 +145,32 @@ export function paymentOperations(options: PaymentsModuleOptions = {}) {
       }
 
       const paymentId = newId(now.getTime())
-      const posted = await ledger.post(cx.ctx, {
-        occurredOn,
-        currency: input.amount.currency,
-        lines: paymentLines(input.direction, input.amount, accounts),
-        series: 'PAY',
-        source: { type: 'payment', id: paymentId },
-        idempotencyKey: `payment:${input.idempotencyKey}:record`,
-        memo: `${input.direction === 'in' ? 'Receipt' : 'Payment'} ${method}`,
-      })
+      const journalKey = `payment:${input.idempotencyKey}:record`
+      const posted = await ledger
+        .post(cx.ctx, {
+          occurredOn,
+          currency: input.amount.currency,
+          lines: paymentLines(input.direction, input.amount, accounts),
+          series: 'PAY',
+          source: { type: 'payment', id: paymentId },
+          idempotencyKey: journalKey,
+          memo: `${input.direction === 'in' ? 'Receipt' : 'Payment'} ${method}`,
+        })
+        .catch((error: unknown) => {
+          // No payment holds this key yet, so a journal already under it was
+          // posted by a concurrent attempt with its own payment id: retry the
+          // transaction, which then finds that payment and replays it.
+          if (isErpError(error) && error.code === knownErrorCodes.IDEMPOTENCY_CONFLICT) {
+            throw new ErpError({
+              code: knownErrorCodes.RETRYABLE_CONFLICT,
+              message: `A concurrent payment used idempotency key ${input.idempotencyKey}.`,
+              fix: 'Retry the whole transaction; the retry replays the original payment.',
+              retryable: true,
+              details: { key: input.idempotencyKey },
+            })
+          }
+          throw error
+        })
       const row: PaymentRow = {
         tenant_id: store.tenantId,
         id: paymentId,

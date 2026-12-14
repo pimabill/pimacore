@@ -182,6 +182,49 @@ describe('payments service', () => {
     expect((await erp.documents.get(ctx, invoice.id)).status).toBe('paid')
   })
 
+  it('describes payments in the ledger by party, method, reference and document', async () => {
+    const booted = await bootPayments()
+    expect(booted).not.toBeNull()
+    const { erp, payments } = booted
+    const ctx = paymentsCtx()
+    const s = await setup(booted)
+    const invoice = await erp.documents.issueInvoice(ctx, {
+      partyId: s.partyId,
+      currency: 'UGX',
+      occurredOn: '2026-06-15',
+      idempotencyKey: 'inv-memo',
+      lines: [{ description: 'Work', quantity: '1', unitPrice: Money.of(50000n, 'UGX') }],
+    })
+    const memo = async (journalId: string) => (await erp.ledger.getJournal(ctx, journalId)).memo
+
+    const receipt = await payments.record(ctx, {
+      partyId: s.partyId,
+      direction: 'in',
+      amount: Money.of(50000n, 'UGX'),
+      occurredOn: '2026-06-16',
+      method: 'bank',
+      reference: 'EFT 77804',
+      idempotencyKey: 'memo-in',
+    })
+    expect(await memo(receipt.journalId)).toBe('Receipt from Buyer Ltd by bank · EFT 77804')
+    await payments.allocate(ctx, receipt.id, [
+      { documentId: invoice.id, amount: Money.of(50000n, 'UGX') },
+    ])
+    const [allocation] = await payments.allocations(ctx, receipt.id)
+    expect(await memo(allocation?.journalId ?? '')).toBe(
+      `Receipt EFT 77804 allocated to ${invoice.series}-${invoice.number}`,
+    )
+
+    const out = await payments.record(ctx, {
+      partyId: s.partyId,
+      direction: 'out',
+      amount: Money.of(1000n, 'UGX'),
+      occurredOn: '2026-06-16',
+      idempotencyKey: 'memo-out',
+    })
+    expect(await memo(out.journalId)).toBe('Payment to Buyer Ltd by bank')
+  })
+
   it('record is idempotent by key and conflicts on a different payload', async () => {
     const booted = await bootPayments()
     expect(booted).not.toBeNull()

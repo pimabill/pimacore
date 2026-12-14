@@ -51,6 +51,7 @@ async function build(): Promise<Report> {
       umbrella.documents(),
       umbrella.payments(),
       umbrella.settings(),
+      umbrella.inventory(),
     ],
   })
   return { packages, operations: [...erp.describe().operations] }

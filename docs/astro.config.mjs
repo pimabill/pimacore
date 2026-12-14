@@ -21,6 +21,7 @@ const apiPackages = [
   'ledger',
   'documents',
   'payments',
+  'inventory',
   'approvals',
   'parties',
   'catalog',
@@ -144,6 +145,7 @@ export default defineConfig({
           items: [
             { label: 'Writing a pack', slug: 'guides/writing-a-pack' },
             { label: 'Financial reports', slug: 'guides/reports' },
+            { label: 'Inventory', slug: 'guides/inventory' },
             { label: 'HTTP API', slug: 'guides/http-api' },
             { label: 'Typed client', slug: 'guides/client' },
             { label: 'Components', slug: 'guides/components' },

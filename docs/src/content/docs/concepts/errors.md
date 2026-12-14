@@ -40,6 +40,7 @@ try {
 | `ACCOUNT_NOT_POSTABLE` | The account does not accept postings |
 | `CURRENCY_UNKNOWN` | The currency is not in the registry |
 | `NEGATIVE_BALANCE` | The posting would breach the account's balance constraint |
+| `INSUFFICIENT_STOCK` | A stock move would take more of an item out of a location than it holds |
 | `SCHEMA_OUTDATED` | Run `erp.migrate()` |
 | `MIGRATION_FAILED` · `MIGRATION_CHECKSUM_MISMATCH` | A migration step failed, or an applied step changed |
 | `MODULE_INVALID` | The module configuration is invalid, for example a missing dependency |

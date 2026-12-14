@@ -172,6 +172,27 @@
       "operationId: function",
       "statusForCode: function"
     ],
+    "@pimacore/inventory": [
+      "INSUFFICIENT_STOCK: string",
+      "QUANTITY_SCALE: number",
+      "createLocation: object",
+      "getMove: object",
+      "inventory: function",
+      "inventoryBalanceTable: object",
+      "inventoryDeps: object",
+      "inventoryItemTable: object",
+      "inventoryLocationTable: object",
+      "inventoryMoveLineTable: object",
+      "inventoryMoveTable: object",
+      "inventoryOperations: function",
+      "inventoryQueries: object",
+      "inventoryTables: object",
+      "listLocations: object",
+      "listMoves: object",
+      "listStockItems: object",
+      "stockLevels: object",
+      "trackItem: object"
+    ],
     "@pimacore/invoice": [
       "classic: object",
       "compileTemplate: function",
@@ -270,6 +291,7 @@
       "ErpError: function",
       "FixedClock: function",
       "ID_LENGTH: number",
+      "INSUFFICIENT_STOCK: string",
       "MAX_EVENT_DEPTH: number",
       "Money: function",
       "SERIES_PATTERN: object",
@@ -300,6 +322,7 @@
       "idTime: function",
       "inSchema: function",
       "invalidInput: function",
+      "inventory: function",
       "isErpError: function",
       "isId: function",
       "kernelMigrations: function",
@@ -1892,6 +1915,476 @@
           }
         },
         "required": ["entityType", "entityId", "values"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.item.list",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Tracked items with quantity on hand across all locations, value and moving-average cost.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.item.track",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Start tracking stock of a catalog item, in the currency of its price. Tracking an item twice changes nothing.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.location.create",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Create a place stock is kept, such as a warehouse, shop or van. Codes are unique.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "required": ["code", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.location.list",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Every stock location, by code.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.move.get",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "One stock move with its lines.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "moveId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["moveId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.move.list",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Stock moves newest first, with their lines; filter by item, location or source.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "sourceType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.move.reverse",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Undo a stock move. Stock that came in leaves at the current average cost; stock that went out returns at the value it left with; a transfer moves back. A move is reversed once.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "moveId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["moveId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.count",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.adjust",
+      "description": "Record a physical count at a location. Each difference from the books becomes a gain or loss at moving-average cost, posted against the adjustment account. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "counted": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unitCost": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["itemId", "counted"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 1000
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["locationId", "lines", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.issue",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                }
+              },
+              "required": ["itemId", "quantity"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "debitAccountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["locationId", "lines", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.levels",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Quantity on hand per item and location, optionally for one item or one location.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.receive",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Receive stock into a location at a unit cost. Debits the inventory account and credits creditAccountId, or the purchases account. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unitCost": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^-?\\d+$",
+                      "description": "Signed minor units"
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amount", "currency"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["itemId", "quantity", "unitCost"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "creditAccountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["locationId", "lines", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.transfer",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Move stock between locations. Value is unchanged, so nothing posts to the ledger. Idempotent on idempotencyKey.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "fromLocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "toLocationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "itemId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                }
+              },
+              "required": ["itemId", "quantity"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["fromLocationId", "toLocationId", "lines", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.verify",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Recompute every item’s quantity and value from its move lines, check location balances add up, and reconcile stock value to the inventory account.",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "required": [],
         "additionalProperties": false
       }
     },

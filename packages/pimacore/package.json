@@ -68,7 +68,8 @@
     "@pimacore/documents": "workspace:*",
     "@pimacore/payments": "workspace:*",
     "@pimacore/approvals": "workspace:*",
-    "@pimacore/settings": "workspace:*"
+    "@pimacore/settings": "workspace:*",
+    "@pimacore/inventory": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

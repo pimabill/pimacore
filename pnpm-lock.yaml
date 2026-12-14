@@ -521,6 +521,43 @@ importers:
         specifier: ^12.0.0
         version: 12.0.0(@scalar/openapi-types@0.9.10)
 
+  packages/inventory:
+    dependencies:
+      '@pimacore/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@pimacore/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@pimacore/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pimacore/documents':
+        specifier: workspace:*
+        version: link:../documents
+      '@pimacore/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@pimacore/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@pimacore/storage':
+        specifier: workspace:*
+        version: link:../storage
+    devDependencies:
+      '@pimacore/approvals':
+        specifier: workspace:*
+        version: link:../approvals
+      '@pimacore/fields':
+        specifier: workspace:*
+        version: link:../fields
+      '@pimacore/parties':
+        specifier: workspace:*
+        version: link:../parties
+      '@pimacore/test-kit':
+        specifier: workspace:*
+        version: link:../test-kit
+
   packages/invoice:
     dependencies:
       '@pimacore/core':
@@ -659,6 +696,9 @@ importers:
       '@pimacore/fields':
         specifier: workspace:*
         version: link:../fields
+      '@pimacore/inventory':
+        specifier: workspace:*
+        version: link:../inventory
       '@pimacore/ledger':
         specifier: workspace:*
         version: link:../ledger

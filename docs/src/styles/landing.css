@@ -353,6 +353,11 @@
   border-top: 1px solid var(--ink);
 }
 
+/* A lone card on the last row of three takes the whole row. */
+.module:last-child:nth-child(3n + 1) {
+  grid-column: 1 / -1;
+}
+
 .module {
   display: grid;
   gap: 4px;
@@ -492,6 +497,10 @@
 
   .modules {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .module:last-child:nth-child(3n + 1) {
+    grid-column: auto;
   }
 
   .module:not(:nth-child(3n + 1)) {

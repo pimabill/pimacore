@@ -88,6 +88,8 @@ export interface LedgerInternal {
   post(ctx: Ctx, input: PostJournalInput): Promise<PostResult>
   reverse(ctx: Ctx, journalId: string, input: ReverseJournalInput): Promise<PostResult>
   getJournal(ctx: Ctx, journalId: string): Promise<Journal>
+  /** An account's signed balance at the end of a date, for modules that reconcile to it. */
+  balanceAsOf(ctx: Ctx, accountId: string, asOf: string, currency?: string): Promise<AccountBalance>
   verify(ctx: Ctx): Promise<LedgerVerifyResult>
   /**
    * Share-lock the open period covering `occurredOn` and return it. Fails
@@ -132,6 +134,12 @@ function createLedgerInternal(runtime: ModuleRuntime): LedgerInternal {
     reverse: (ctx, journalId, input) =>
       runtime.runInternal(reverseJournal, ctx, { journalId, ...input }),
     getJournal: (ctx, journalId) => runtime.runInternal(getJournal, ctx, { journalId }),
+    balanceAsOf: (ctx, accountId, asOf, currency) =>
+      runtime.runInternal(balanceAsOf, ctx, {
+        accountId,
+        asOf,
+        ...(currency === undefined ? {} : { currency }),
+      }),
     verify: (ctx) => runtime.runInternal(verifyLedger, ctx, {}),
     lockPeriod: (ctx, occurredOn) => runtime.runInternal(lockPeriodFor, ctx, { occurredOn }),
   }

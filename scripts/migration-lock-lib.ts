@@ -6,6 +6,7 @@ import {
   catalog,
   documents,
   fields,
+  inventory,
   ledger,
   parties,
   payments,
@@ -56,6 +57,7 @@ export function firstPartyModules(): readonly ModuleManifest[] {
     approvals(),
     documents(),
     payments(),
+    inventory(),
   ]
 }
 

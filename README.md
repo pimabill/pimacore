@@ -44,7 +44,7 @@ Every business system rebuilds the same records and money logic, slightly differ
 
 ## What's included
 
-**Modules**: ledger, documents (invoices and bills), payments, approvals, parties, catalog, audit, custom fields and settings. Install only the ones you need.
+**Modules**: ledger, documents (invoices and bills), payments, inventory, approvals, parties, catalog, audit, custom fields and settings. Install only the ones you need.
 
 **Reports**: trial balance, profit and loss and balance sheet from the ledger; receivables and payables aging from documents.
 
@@ -71,6 +71,7 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 | `@pimacore/fields` | Custom field definitions and typed values |
 | `@pimacore/documents` | Invoices and bills, tax codes, numbering, approval, aging |
 | `@pimacore/payments` | Receipts and payments, allocated against documents |
+| `@pimacore/inventory` | Stock by location at moving-average cost, posted to the ledger and moved by invoices and bills |
 | `@pimacore/parties` · `catalog` · `approvals` · `settings` | Customers and suppliers, items, approval rules, tenant settings |
 | `@pimacore/http` | Every public operation over HTTP, with an OpenAPI document |
 | `@pimacore/client` | Typed client for the HTTP API |

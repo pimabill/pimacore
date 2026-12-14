@@ -215,6 +215,11 @@ const modules = [
     text: 'Money in and out, allocated against documents, partial and over-payments included.',
   },
   {
+    name: 'Inventory',
+    pkg: 'inventory',
+    text: 'Stock by location at moving-average cost, posted to the ledger and moved by invoices and bills.',
+  },
+  {
     name: 'Approvals',
     pkg: 'approvals',
     text: 'Threshold rules, maker-checker and distinct approvers.',
@@ -534,7 +539,7 @@ const jsonLd = [
       <div class="section-head">
         <div>
           <p class="code-label"><b>5000</b> Modules</p>
-          <h2>Nine modules, and what you build on them.</h2>
+          <h2>Ten modules, and what you build on them.</h2>
         </div>
         <p>
           <code>pimacore</code> brings them all under one import. Or depend on single <code>@pimacore/*</code>

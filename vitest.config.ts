@@ -14,6 +14,7 @@ const packages = [
   'catalog',
   'documents',
   'payments',
+  'inventory',
   'approvals',
   'settings',
   'http',

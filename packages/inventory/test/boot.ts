@@ -169,6 +169,7 @@ export async function setUpShop(erp: InventoryErp, ctx: Ctx): Promise<Shop> {
     unit: 'hour',
     unitPrice: Money.of(150_000n, 'UGX'),
     taxCode: 'VAT18',
+    kind: 'service',
   })
   await erp.inventory.track(ctx, router.id)
   await erp.inventory.track(ctx, cable.id)

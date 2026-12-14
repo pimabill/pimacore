@@ -23,6 +23,7 @@ export interface ItemRow {
   tax_code: string | null
   active: boolean
   created_at: string
+  kind: string
 }
 
 export interface CatalogDatabase {
@@ -39,6 +40,7 @@ export function rowToItem(row: ItemRow): Item {
     unitPrice: Money.of(toBigIntValue(row.unit_price_minor), row.unit_price_currency),
     taxCode: toNullableString(row.tax_code),
     active: toBoolValue(row.active),
+    kind: row.kind === 'service' ? 'service' : 'goods',
   }
 }
 
@@ -73,9 +75,15 @@ export class CatalogStore {
     return row
   }
 
-  async list(filter: { activeOnly: boolean; limit: number; offset: number }): Promise<ItemRow[]> {
+  async list(filter: {
+    activeOnly: boolean
+    kind?: string
+    limit: number
+    offset: number
+  }): Promise<ItemRow[]> {
     let query = this.table().select()
     if (filter.activeOnly) query = query.where('active', '=', true)
+    if (filter.kind !== undefined) query = query.where('kind', '=', filter.kind)
     return query.orderBy('code', 'asc').limit(filter.limit).offset(filter.offset).execute()
   }
 }

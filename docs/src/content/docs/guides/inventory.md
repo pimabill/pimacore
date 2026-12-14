@@ -18,11 +18,11 @@ It needs `ledger` and `catalog`. While `fromDocuments` is on, which is the defau
 
 ## Set up
 
-Track the items whose stock you keep, and create a location for each place stock is kept:
+Track the items whose stock you keep, and create a location for each place stock is kept. Only goods have stock: a catalog item is `kind: 'goods'` unless you create it as `kind: 'service'`, and tracking a service fails with `INVALID_INPUT`.
 
 ```ts
 const shop = await erp.inventory.createLocation(ctx, { code: 'KLA', name: 'Kampala store' })
-await erp.inventory.track(ctx, router.id)   // a catalog item
+await erp.inventory.track(ctx, router.id)   // a catalog item of kind 'goods'
 
 await erp.settings.set(ctx, 'inventory.asset_account_id', stockOnHand.id)
 await erp.settings.set(ctx, 'inventory.cogs_account_id', costOfSales.id)

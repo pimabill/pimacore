@@ -6,7 +6,7 @@ import {
   provide,
   token,
 } from '@pimacore/core'
-import { tableMigrations } from '@pimacore/storage'
+import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
   catalogCommands,
   catalogQueries,
@@ -15,8 +15,8 @@ import {
   listItems,
   updateItem,
 } from './operations'
-import { catalogTables } from './schema'
-import type { CreateItemInput, Item, UpdateItemInput } from './types'
+import { catalogAddedColumns, catalogTables } from './schema'
+import type { CreateItemInput, Item, ItemKind, UpdateItemInput } from './types'
 
 /** Products and services. Every method runs a command or query. */
 export interface CatalogService {
@@ -25,7 +25,7 @@ export interface CatalogService {
   get(ctx: Ctx, itemId: string): Promise<Item>
   list(
     ctx: Ctx,
-    filter?: { activeOnly?: boolean; limit?: number; offset?: number },
+    filter?: { activeOnly?: boolean; kind?: ItemKind; limit?: number; offset?: number },
   ): Promise<Item[]>
 }
 
@@ -52,7 +52,10 @@ export function catalog(): ModuleManifest<{
     id: 'catalog',
     version: '0.1.0',
     tables: catalogTables.map((def) => ({ name: def.name, tenantScoped: def.tenantScoped })),
-    migrations: catalogTables.flatMap((def) => tableMigrations(def)),
+    migrations: [
+      ...catalogTables.flatMap((def) => tableMigrations(def)),
+      ...catalogAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+    ],
     services: { catalog: createCatalogService },
     provides: [
       provide(catalogApi, (runtime) => ({

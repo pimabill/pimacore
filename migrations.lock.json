@@ -216,6 +216,17 @@
           "sqlite.full": "cf28d57c26d82171a11cc150ebe309b3985d288563f6a7711aac86e42cf89bda",
           "sqlite.guardless": "cf28d57c26d82171a11cc150ebe309b3985d288563f6a7711aac86e42cf89bda"
         }
+      },
+      {
+        "id": "item.column.kind",
+        "checksums": {
+          "postgres.full": "59c260aaabb985d2894bda984bbb58f00eb8048c4e3c0acd3c474863b1e80805",
+          "postgres.guardless": "59c260aaabb985d2894bda984bbb58f00eb8048c4e3c0acd3c474863b1e80805",
+          "mysql.full": "6d698319180b5e42f48a8cebb1604ff4eb40a2e78f164047a65dbfdaf17d8596",
+          "mysql.guardless": "6d698319180b5e42f48a8cebb1604ff4eb40a2e78f164047a65dbfdaf17d8596",
+          "sqlite.full": "59c260aaabb985d2894bda984bbb58f00eb8048c4e3c0acd3c474863b1e80805",
+          "sqlite.guardless": "59c260aaabb985d2894bda984bbb58f00eb8048c4e3c0acd3c474863b1e80805"
+        }
       }
     ],
     "documents": [

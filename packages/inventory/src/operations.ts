@@ -131,11 +131,18 @@ export const trackItem = defineCommand({
   name: 'inventory.item.track',
   permission: 'inventory.write',
   description:
-    'Start tracking stock of a catalog item, in the currency of its price. Tracking an item twice changes nothing.',
+    'Start tracking stock of a goods item, in the currency of its price. Services cannot be tracked. Tracking an item twice changes nothing.',
   input: s.object({ itemId: s.id() }),
   async handler(cx, input): Promise<StockItem> {
     const { catalog } = useDeps(cx.runtime, inventoryDeps)
     const item = await catalog.get(cx.ctx, input.itemId)
+    if (item.kind === 'service') {
+      throw invalidInput(
+        `${item.code} is a service, and a service has no stock.`,
+        { itemId: item.id, kind: item.kind },
+        'Track goods only. If this item is goods, change its kind with catalog.item.update first.',
+      )
+    }
     const store = await InventoryStore.open(cx.runtime, cx.ctx)
     const now = cx.runtime.clock.now().toISOString()
     const row: ItemRow = {

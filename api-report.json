@@ -993,7 +993,7 @@
       "kind": "command",
       "module": "catalog",
       "permission": "catalog.write",
-      "description": "Create a product or service with a code, unit, price and optional tax code.",
+      "description": "Create a product or service with a code, unit, price and optional tax code. Kind is goods (the default) or service; only goods can have stock.",
       "input": {
         "type": "object",
         "properties": {
@@ -1042,6 +1042,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           }
         },
         "required": ["code", "name", "unit", "unitPrice"],
@@ -1072,12 +1076,16 @@
       "kind": "query",
       "module": "catalog",
       "permission": "catalog.read",
-      "description": "List items by code. Inactive items are included unless activeOnly is set.",
+      "description": "List items by code, optionally only goods or only services. Inactive items are included unless activeOnly is set.",
       "input": {
         "type": "object",
         "properties": {
           "activeOnly": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           },
           "limit": {
             "type": "integer",
@@ -1098,7 +1106,7 @@
       "kind": "command",
       "module": "catalog",
       "permission": "catalog.write",
-      "description": "Change an item's name, unit, price, tax code or active flag. Omitted fields are kept; the code never changes.",
+      "description": "Change an item's name, unit, price, tax code, kind or active flag. Omitted fields are kept; the code never changes.",
       "input": {
         "type": "object",
         "properties": {
@@ -1147,6 +1155,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           }
         },
         "required": ["itemId"],
@@ -2093,7 +2105,7 @@
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Start tracking stock of a catalog item, in the currency of its price. Tracking an item twice changes nothing.",
+      "description": "Start tracking stock of a goods item, in the currency of its price. Services cannot be tracked. Tracking an item twice changes nothing.",
       "input": {
         "type": "object",
         "properties": {

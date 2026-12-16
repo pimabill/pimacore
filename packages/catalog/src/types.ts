@@ -36,3 +36,17 @@ export interface UpdateItemInput {
   readonly active?: boolean
   readonly kind?: ItemKind
 }
+
+/** Another unit an item is counted in; the item's own `unit` is its base unit, with factor 1. */
+export interface ItemUnit {
+  readonly itemId: string
+  readonly unit: string
+  /** Exact decimal string: how many base units one of this unit holds. */
+  readonly factor: string
+}
+
+export interface DefineItemUnitInput {
+  readonly unit: string
+  /** How many base units one of this unit holds, as an exact decimal string such as "50" or "0.001". */
+  readonly factor: string
+}

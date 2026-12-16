@@ -40,6 +40,14 @@ export interface MoveLine {
   readonly quantity: string
   /** Signed value the line added to or took from stock. */
   readonly value: Money
+  /** The unit the line was entered in; null when it was entered in the item's base unit by default. */
+  readonly enteredUnit: string | null
+  /**
+   * What was typed, in `enteredUnit`: signed like `quantity` for receipts,
+   * issues and transfers, and the counted quantity for a count. Null with
+   * `enteredUnit`.
+   */
+  readonly enteredQuantity: string | null
 }
 
 export interface Move {
@@ -60,6 +68,14 @@ export interface Move {
   readonly createdAt: string
 }
 
+/** A quantity of an item, in `unit` when given, otherwise in the item's base unit. */
+export interface QuantityLine {
+  readonly itemId: string
+  readonly quantity: string
+  /** One of the item's catalog units, or its base unit. Converted exactly to the base unit. */
+  readonly unit?: string
+}
+
 interface MoveInputBase {
   /** Defaults to today. */
   readonly occurredOn?: string
@@ -72,7 +88,11 @@ export interface ReceiveInput extends MoveInputBase {
   readonly locationId: string
   readonly lines: readonly {
     readonly itemId: string
+    /** In `unit` when given, otherwise in the item's base unit. */
     readonly quantity: string
+    /** One of the item's catalog units, or its base unit. Converted exactly to the base unit. */
+    readonly unit?: string
+    /** Per `unit` when given, otherwise per base unit. */
     readonly unitCost: Money
   }[]
   /** The account credited for the stock's value. Defaults to the `inventory.purchases_account_id` setting. */
@@ -81,7 +101,7 @@ export interface ReceiveInput extends MoveInputBase {
 
 export interface IssueInput extends MoveInputBase {
   readonly locationId: string
-  readonly lines: readonly { readonly itemId: string; readonly quantity: string }[]
+  readonly lines: readonly QuantityLine[]
   /** The account debited for the stock's cost. Defaults to the `inventory.cogs_account_id` setting. */
   readonly debitAccountId?: string
 }
@@ -89,16 +109,21 @@ export interface IssueInput extends MoveInputBase {
 export interface TransferInput extends MoveInputBase {
   readonly fromLocationId: string
   readonly toLocationId: string
-  readonly lines: readonly { readonly itemId: string; readonly quantity: string }[]
+  readonly lines: readonly QuantityLine[]
 }
 
 export interface CountInput extends MoveInputBase {
   readonly locationId: string
   readonly lines: readonly {
     readonly itemId: string
-    /** What is physically there. */
+    /** What is physically there, in `unit` when given, otherwise in the item's base unit. */
     readonly counted: string
-    /** Needed only when stock is found for an item that has none on hand, so has no average cost. */
+    /** One of the item's catalog units, or its base unit. */
+    readonly unit?: string
+    /**
+     * Needed only when stock is found for an item that has none on hand, so has no average cost.
+     * Always per base unit, whatever `unit` is.
+     */
     readonly unitCost?: Money
   }[]
 }

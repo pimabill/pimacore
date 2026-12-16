@@ -16,7 +16,22 @@ export const itemTable: TableDef = table('item', (t) => {
   t.check(sql`${sql.id('unit_price_minor')} >= 0`)
 })
 
-export const catalogTables: readonly TableDef[] = [itemTable]
+/**
+ * Another unit an item can be counted and sold in, with how many base units
+ * (the item's own `unit`) one of it holds. The base unit is implicit.
+ */
+export const itemUnitTable: TableDef = table('item_unit', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('item_id').notNull())
+  t.column(col.text('unit').notNull())
+  // An exact decimal string: 50, 0.001.
+  t.column(col.text('factor').notNull())
+  t.column(col.timestamp('created_at').notNull())
+  t.primaryKey('tenant_id', 'item_id', 'unit')
+  t.foreignKey(['tenant_id', 'item_id'], 'item', ['tenant_id', 'id'])
+})
+
+export const catalogTables: readonly TableDef[] = [itemTable, itemUnitTable]
 
 /**
  * Columns added to tables after their first release, each its own migration

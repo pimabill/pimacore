@@ -1,4 +1,4 @@
-import { col, sql, type TableDef, table } from '@pimacore/storage'
+import { type ColumnDef, col, sql, type TableDef, table } from '@pimacore/storage'
 
 /** A place stock is kept: a warehouse, a shop, a van. */
 export const inventoryLocationTable: TableDef = table('inventory_location', (t) => {
@@ -93,4 +93,14 @@ export const inventoryTables: readonly TableDef[] = [
   inventoryBalanceTable,
   inventoryMoveTable,
   inventoryMoveLineTable,
+]
+
+/**
+ * Columns added to tables after their first release, each its own migration
+ * step. The table definitions above stay as they were released.
+ */
+export const inventoryAddedColumns: readonly { table: string; column: ColumnDef }[] = [
+  // What the user typed on a line given in one of the item's units; null when the line was in the base unit.
+  { table: 'inventory_move_line', column: col.text('entered_unit').build() },
+  { table: 'inventory_move_line', column: col.text('entered_quantity').build() },
 ]

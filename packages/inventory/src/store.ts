@@ -13,6 +13,7 @@ import {
   type Kysely,
   kyselyFor,
   scopedTable,
+  shareLock,
   toBigIntValue,
   toBoolValue,
   toNullableIso,
@@ -77,6 +78,8 @@ export interface MoveLineRow {
   location_id: string
   quantity_micro: bigint
   value_minor: bigint
+  entered_unit: string | null
+  entered_quantity: string | null
 }
 
 export interface InventoryDatabase {
@@ -131,6 +134,8 @@ export function rowToMove(row: MoveRow, lines: readonly MoveLineRow[]): Move {
         locationId: line.location_id,
         quantity: fromMicro(toBigIntValue(line.quantity_micro)),
         value: Money.of(toBigIntValue(line.value_minor), row.currency),
+        enteredUnit: toNullableString(line.entered_unit),
+        enteredQuantity: toNullableString(line.entered_quantity),
       })),
     createdAt: iso(row.created_at),
   }
@@ -330,6 +335,19 @@ export class InventoryStore {
       .select()
       .where('move_id', 'in', [...moveIds])
       .execute()
+  }
+
+  /**
+   * Whether any move line was entered in this unit of the item. A locking
+   * read, so a move committed a moment ago is seen on every engine.
+   */
+  async unitUsed(itemId: string, unit: string): Promise<boolean> {
+    const query = this.table('inventory_move_line')
+      .select()
+      .where('item_id', '=', itemId)
+      .where('entered_unit', '=', unit)
+      .limit(1)
+    return (await shareLock(query, engineForKind(this.runtime.dialect)).execute()).length > 0
   }
 
   async allLines(): Promise<MoveLineRow[]> {

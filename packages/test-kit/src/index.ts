@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import {
   type Clock,
   type CreateErpOptions,
@@ -91,7 +92,8 @@ export function openSqlite(): TestDatabase {
 let scratchCounter = 0
 function scratchName(prefix: string): string {
   scratchCounter += 1
-  return `${prefix}_${Date.now().toString(36)}${scratchCounter}`
+  // Random part: parallel workers each restart the counter, so time + counter alone can collide.
+  return `${prefix}_${Date.now().toString(36)}${scratchCounter}_${randomBytes(4).toString('hex')}`
 }
 
 export interface PostgresTestDatabase extends TestDatabase {

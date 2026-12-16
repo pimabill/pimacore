@@ -47,6 +47,9 @@
       "verifyTrail: function"
     ],
     "@pimacore/catalog": [
+      "QUANTITY_PRECISION: string",
+      "UNIT_IN_USE: string",
+      "UNIT_UNKNOWN: string",
       "catalog: function",
       "catalogApi: object",
       "catalogCommands: object",
@@ -54,8 +57,13 @@
       "catalogTables: object",
       "createCatalogService: function",
       "createItem: object",
+      "defineItemUnit: object",
       "getItem: object",
+      "itemUnitUsageApi: object",
+      "listItemUnits: object",
       "listItems: object",
+      "removeItemUnit: object",
+      "toBase: object",
       "updateItem: object"
     ],
     "@pimacore/client": [
@@ -181,6 +189,7 @@
       "createLocation: object",
       "getMove: object",
       "inventory: function",
+      "inventoryAddedColumns: object",
       "inventoryBalanceTable: object",
       "inventoryDeps: object",
       "inventoryItemTable: object",
@@ -190,6 +199,7 @@
       "inventoryOperations: function",
       "inventoryQueries: object",
       "inventoryTables: object",
+      "itemUnitUsage: object",
       "listLocations: object",
       "listMoves: object",
       "listStockItems: object",
@@ -1098,6 +1108,105 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.define",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Define another unit an item is counted in, with how many of its base unit (the item’s own unit) one holds, for example a 50 kg bag of an item counted in kg. Defining the same unit and factor again changes nothing; a unit that stock moves already use cannot change factor.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "factor": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        },
+        "required": ["itemId", "unit", "factor"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.list",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "The other units an item is counted in, with their factors. The base unit is the item’s own unit.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.remove",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Remove a unit from an item. Removing a unit that is not defined changes nothing; a unit that any stock move used cannot be removed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["itemId", "unit"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.to_base",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "Convert a quantity in one of an item’s units to its base unit, as an exact decimal string. The base unit always works with factor 1. Fails with QUANTITY_PRECISION when the result is not a whole number of millionths, and UNIT_UNKNOWN for a unit the item does not have.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["itemId", "quantity", "unit"],
         "additionalProperties": false
       }
     },
@@ -2279,6 +2388,11 @@
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
                 },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
                 "unitCost": {
                   "type": "object",
                   "properties": {
@@ -2347,6 +2461,11 @@
                 "quantity": {
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
                 }
               },
               "required": ["itemId", "quantity"],
@@ -2430,6 +2549,11 @@
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
                 },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
                 "unitCost": {
                   "type": "object",
                   "properties": {
@@ -2508,6 +2632,11 @@
                 "quantity": {
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
                 }
               },
               "required": ["itemId", "quantity"],

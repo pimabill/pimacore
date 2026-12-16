@@ -13,3 +13,5 @@ export {
   createCatalogService,
 } from './service'
 export type * from './types'
+export { QUANTITY_PRECISION, UNIT_IN_USE, UNIT_UNKNOWN } from './units'
+export { type ItemUnitUsage, itemUnitUsageApi } from './usage'

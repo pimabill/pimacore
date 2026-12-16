@@ -86,6 +86,40 @@ Quantities are exact decimal strings with up to six decimal places, so you can k
 
 A move that would take more stock out of a location than it holds fails with `INSUFFICIENT_STOCK`. A move dated in a closed period fails with `PERIOD_CLOSED`.
 
+## Units
+
+An item's own `unit` is its base unit, and stock is always kept in it. Define the other units you buy, sell or count in, with how many base units one of them holds:
+
+```ts
+// Sugar is kept in kg.
+await erp.catalog.defineItemUnit(ctx, sugar.id, { unit: 'bag', factor: '50' })
+await erp.catalog.defineItemUnit(ctx, sugar.id, { unit: 'g', factor: '0.001' })
+
+await erp.inventory.receive(ctx, {
+  locationId: shop.id,
+  lines: [{ itemId: sugar.id, quantity: '3', unit: 'bag', unitCost: Money.of(200_000n, 'UGX') }],
+  idempotencyKey: 'grn-0413',
+})
+// 150 kg on hand, worth UGX 600,000.
+```
+
+`receive`, `issue`, `transfer` and `count` lines take an optional `unit`: one of the item's defined units, or its base unit. Without `unit` the quantity is in the base unit, as before. The quantity is converted exactly, so the item's quantity, value and moving-average cost are the same whichever unit a move was entered in.
+
+- On `receive`, `unitCost` is per the unit you give. On `count`, `unitCost` is always per base unit.
+- A unit the item does not have fails with `UNIT_UNKNOWN`.
+- A quantity that does not convert to a whole number of millionths of the base unit fails with `QUANTITY_PRECISION`. Round it, or enter it in the base unit.
+- Each move line returned by `moves` and `getMove` carries `enteredUnit` and `enteredQuantity`: what was typed, so screens can show "3 bags" next to "150 kg". The entered quantity has the sign of the line; for a count it is the counted quantity. Both are `null` when no unit was given.
+
+`toBase` does the same conversion on its own:
+
+```ts
+await erp.catalog.toBase(ctx, sugar.id, '1500', 'g') // "1.5"
+await erp.catalog.listItemUnits(ctx, sugar.id)
+await erp.catalog.removeItemUnit(ctx, sugar.id, 'g')
+```
+
+Defining a unit again with the same factor changes nothing. A unit that any move used keeps its factor and cannot be removed: both fail with `UNIT_IN_USE`. An item's base unit cannot change while it has other units defined.
+
 ## Cost
 
 Cost is the moving average across all locations: the item's total value divided by its total quantity. A receipt at a different price changes the average; an issue leaves it unchanged. Issuing the last of an item takes all of its remaining value, so an empty item is never left with value.

@@ -1,19 +1,20 @@
 import { type Ctx, defineModule, type ModuleManifest, type ModuleRuntime } from '@pimacore/core'
 import { documentsApi } from '@pimacore/documents'
-import { tableMigrations } from '@pimacore/storage'
+import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
   createLocation,
   getMove,
   inventoryDeps,
   inventoryOperations,
   inventoryQueries,
+  itemUnitUsage,
   listLocations,
   listMoves,
   listStockItems,
   stockLevels,
   trackItem,
 } from './operations'
-import { inventoryTables } from './schema'
+import { inventoryAddedColumns, inventoryTables } from './schema'
 import type {
   CountInput,
   CreateLocationInput,
@@ -63,7 +64,11 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
     version: '0.1.0',
     deps: fromDocuments ? { ...inventoryDeps, documents: documentsApi } : inventoryDeps,
     tables: inventoryTables.map((def) => ({ name: def.name, tenantScoped: def.tenantScoped })),
-    migrations: inventoryTables.flatMap((def) => tableMigrations(def)),
+    migrations: [
+      ...inventoryTables.flatMap((def) => tableMigrations(def)),
+      ...inventoryAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+    ],
+    provides: [itemUnitUsage],
     services: {
       inventory: (runtime: ModuleRuntime): InventoryService => ({
         createLocation: (ctx, input) => runtime.run(createLocation, ctx, input),

@@ -1,4 +1,4 @@
-import { catalogApi } from '@pimacore/catalog'
+import { catalogApi, itemUnitUsageApi } from '@pimacore/catalog'
 import {
   type CommandContext,
   type Ctx,
@@ -13,6 +13,7 @@ import {
   newId,
   optionalDep,
   type PublicOperations,
+  provide,
   s,
   useDeps,
 } from '@pimacore/core'
@@ -20,7 +21,7 @@ import { documentsApi } from '@pimacore/documents'
 import { ledgerApi } from '@pimacore/ledger'
 import { settingsApi } from '@pimacore/settings'
 import { toBigIntValue } from '@pimacore/storage'
-import { applyMove, type Intent, reversalIntents } from './engine'
+import { applyMove, type Entered, type Intent, reversalIntents } from './engine'
 import { fromMicro, toMicro } from './quantity'
 import {
   InventoryStore,
@@ -82,7 +83,35 @@ const today = (cx: { runtime: ModuleRuntime }) => cx.runtime.clock.now().toISOSt
 const optionalText = (value: string | undefined) =>
   value === undefined || value.trim().length === 0 ? null : value.trim()
 
-const quantityLine = s.object({ itemId: s.id(), quantity: s.decimal({ positive: true }) })
+const unitName = s.string({ min: 1, max: 32 }).optional()
+const quantityLine = s.object({
+  itemId: s.id(),
+  quantity: s.decimal({ positive: true }),
+  unit: unitName,
+})
+
+/**
+ * A line's quantity in micro base units. Without a unit it is already in the
+ * base unit. With one, the catalog converts it exactly, and what the user
+ * typed is kept beside the result.
+ */
+async function baseQuantity(
+  cx: CommandContext,
+  line: { itemId: string; unit?: string | undefined },
+  quantity: string,
+  path: string,
+): Promise<{ micro: bigint; entered?: Entered }> {
+  if (line.unit === undefined) return { micro: toMicro(quantity, path) }
+  const { catalog } = useDeps(cx.runtime, inventoryDeps)
+  const base = await catalog.toBase(cx.ctx, line.itemId, quantity, line.unit)
+  return { micro: toMicro(base, path), entered: { unit: line.unit.trim(), quantity } }
+}
+
+/** The units a module's lines were entered in, so the catalog can refuse to remove one that is used. */
+export const itemUnitUsage = provide(itemUnitUsageApi, (runtime) => ({
+  isUsed: async (ctx: Ctx, itemId: string, unit: string) =>
+    (await InventoryStore.open(runtime, ctx)).unitUsed(itemId, unit),
+}))
 const moveBase = {
   occurredOn: s.date().optional(),
   reference: s.string({ max: 255 }).optional(),
@@ -187,28 +216,41 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     input: s.object({
       locationId: s.id(),
       lines: s.array(
-        s.object({ itemId: s.id(), quantity: s.decimal({ positive: true }), unitCost: s.money() }),
+        s.object({
+          itemId: s.id(),
+          quantity: s.decimal({ positive: true }),
+          unit: unitName,
+          unitCost: s.money(),
+        }),
         { min: 1, max: 500 },
       ),
       creditAccountId: s.id().optional(),
       ...moveBase,
     }),
     async handler(cx, input): Promise<Move> {
-      const intents = input.lines.map((entry, index): Intent => {
+      const intents: Intent[] = []
+      for (const [index, entry] of input.lines.entries()) {
         if (entry.unitCost.amount < 0n) {
           throw invalidInput('A unit cost cannot be negative.', {
             path: `lines[${index}].unitCost`,
           })
         }
-        const quantity = toMicro(entry.quantity, `lines[${index}].quantity`)
-        return {
+        const { micro, entered } = await baseQuantity(
+          cx,
+          entry,
+          entry.quantity,
+          `lines[${index}].quantity`,
+        )
+        intents.push({
           op: 'in',
           itemId: entry.itemId,
           locationId: input.locationId,
-          quantity,
+          quantity: micro,
+          // The cost is per the unit the line was entered in, so the value is exact.
           value: entry.unitCost.timesDecimal(entry.quantity, 'half-up').amount,
-        }
-      })
+          ...(entered === undefined ? {} : { entered }),
+        })
+      }
       await checkCurrencies(
         cx,
         input.lines.map((entry) => ({ itemId: entry.itemId, currency: entry.unitCost.currency })),
@@ -253,12 +295,23 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         reversesMoveId: null,
         idempotencyKey: input.idempotencyKey,
         request: { op: 'issue', ...input },
-        intents: input.lines.map((entry, index) => ({
-          op: 'out',
-          itemId: entry.itemId,
-          locationId: input.locationId,
-          quantity: toMicro(entry.quantity, `lines[${index}].quantity`),
-        })),
+        intents: await Promise.all(
+          input.lines.map(async (entry, index): Promise<Intent> => {
+            const { micro, entered } = await baseQuantity(
+              cx,
+              entry,
+              entry.quantity,
+              `lines[${index}].quantity`,
+            )
+            return {
+              op: 'out',
+              itemId: entry.itemId,
+              locationId: input.locationId,
+              quantity: micro,
+              ...(entered === undefined ? {} : { entered }),
+            }
+          }),
+        ),
         counterAccount: async () => input.debitAccountId ?? account(cx, 'cogs'),
         inventoryAccount: () => account(cx, 'inventory'),
         memo: `Stock issued${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
@@ -291,13 +344,24 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         reversesMoveId: null,
         idempotencyKey: input.idempotencyKey,
         request: { op: 'transfer', ...input },
-        intents: input.lines.map((entry, index) => ({
-          op: 'shift',
-          itemId: entry.itemId,
-          fromLocationId: input.fromLocationId,
-          toLocationId: input.toLocationId,
-          quantity: toMicro(entry.quantity, `lines[${index}].quantity`),
-        })),
+        intents: await Promise.all(
+          input.lines.map(async (entry, index): Promise<Intent> => {
+            const { micro, entered } = await baseQuantity(
+              cx,
+              entry,
+              entry.quantity,
+              `lines[${index}].quantity`,
+            )
+            return {
+              op: 'shift',
+              itemId: entry.itemId,
+              fromLocationId: input.fromLocationId,
+              toLocationId: input.toLocationId,
+              quantity: micro,
+              ...(entered === undefined ? {} : { entered }),
+            }
+          }),
+        ),
         counterAccount: () => account(cx, 'adjustment'),
         inventoryAccount: () => account(cx, 'inventory'),
         memo: 'Stock transfer',
@@ -316,6 +380,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         s.object({
           itemId: s.id(),
           counted: s.decimal({ nonNegative: true }),
+          unit: unitName,
           unitCost: s.money().optional(),
         }),
         { min: 1, max: 1000 },
@@ -344,13 +409,24 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         reversesMoveId: null,
         idempotencyKey: input.idempotencyKey,
         request: { op: 'count', ...input },
-        intents: input.lines.map((entry, index) => ({
-          op: 'set',
-          itemId: entry.itemId,
-          locationId: input.locationId,
-          counted: toMicro(entry.counted, `lines[${index}].counted`),
-          unitCost: entry.unitCost ?? null,
-        })),
+        intents: await Promise.all(
+          input.lines.map(async (entry, index): Promise<Intent> => {
+            const { micro, entered } = await baseQuantity(
+              cx,
+              entry,
+              entry.counted,
+              `lines[${index}].counted`,
+            )
+            return {
+              op: 'set',
+              itemId: entry.itemId,
+              locationId: input.locationId,
+              counted: micro,
+              unitCost: entry.unitCost ?? null,
+              ...(entered === undefined ? {} : { entered }),
+            }
+          }),
+        ),
         counterAccount: () => account(cx, 'adjustment'),
         inventoryAccount: () => account(cx, 'inventory'),
         memo: `Stock count${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,

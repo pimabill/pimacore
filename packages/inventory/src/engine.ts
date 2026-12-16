@@ -17,6 +17,13 @@ import type { Move, MoveKind } from './types'
 /** The code for a movement that would take more stock out of a location than it holds. */
 export const INSUFFICIENT_STOCK = 'INSUFFICIENT_STOCK'
 
+/** What the user typed for a line given in one of the item's units. */
+export interface Entered {
+  readonly unit: string
+  /** Unsigned, as typed. */
+  readonly quantity: string
+}
+
 /**
  * What a move does to one item at one location. `in` adds stock at a known
  * value; `out` takes stock at the moving-average cost; `set` brings a
@@ -30,12 +37,14 @@ export type Intent =
       readonly locationId: string
       readonly quantity: bigint
       readonly value: bigint
+      readonly entered?: Entered
     }
   | {
       readonly op: 'out'
       readonly itemId: string
       readonly locationId: string
       readonly quantity: bigint
+      readonly entered?: Entered
     }
   | {
       readonly op: 'set'
@@ -43,6 +52,8 @@ export type Intent =
       readonly locationId: string
       readonly counted: bigint
       readonly unitCost: Money | null
+      /** The count as typed; the line holds the variance. */
+      readonly entered?: Entered
     }
   | {
       readonly op: 'shift'
@@ -50,6 +61,7 @@ export type Intent =
       readonly fromLocationId: string
       readonly toLocationId: string
       readonly quantity: bigint
+      readonly entered?: Entered
     }
 
 export interface MoveSpec {
@@ -188,8 +200,23 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
 
   const moveId = newId(cx.runtime.clock.now().getTime())
   const lines: Omit<MoveLineRow, 'id' | 'position'>[] = []
-  const line = (itemId: string, locationId: string, quantity: bigint, value: bigint) => {
+  // The typed quantity keeps the sign of the line, except for a count, which records what was counted.
+  const typed = (entered: Entered | undefined, negative: boolean) =>
+    entered === undefined
+      ? { entered_unit: null, entered_quantity: null }
+      : {
+          entered_unit: entered.unit,
+          entered_quantity: negative ? `-${entered.quantity}` : entered.quantity,
+        }
+  const line = (
+    itemId: string,
+    locationId: string,
+    quantity: bigint,
+    value: bigint,
+    entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'> = typed(undefined, false),
+  ) => {
     lines.push({
+      ...entered,
       tenant_id: store.tenantId,
       move_id: moveId,
       item_id: itemId,
@@ -198,7 +225,13 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       value_minor: value,
     })
   }
-  const take = async (state: ItemState, itemId: string, locationId: string, quantity: bigint) => {
+  const take = async (
+    state: ItemState,
+    itemId: string,
+    locationId: string,
+    quantity: bigint,
+    entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'>,
+  ) => {
     const balance = await balanceOf(itemId, locationId)
     if (quantity > balance.quantity)
       throw insufficient(itemId, locationId, quantity, balance.quantity)
@@ -206,7 +239,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     balance.quantity -= quantity
     state.quantity -= quantity
     state.value -= value
-    line(itemId, locationId, -quantity, -value)
+    line(itemId, locationId, -quantity, -value, entered)
   }
   const put = async (
     state: ItemState,
@@ -214,12 +247,13 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     locationId: string,
     quantity: bigint,
     value: bigint,
+    entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'>,
   ) => {
     const balance = await balanceOf(itemId, locationId)
     balance.quantity += quantity
     state.quantity += quantity
     state.value += value
-    line(itemId, locationId, quantity, value)
+    line(itemId, locationId, quantity, value, entered)
   }
 
   for (const intent of spec.intents) {
@@ -227,10 +261,23 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     if (state === undefined) throw notTracked(intent.itemId)
     switch (intent.op) {
       case 'in':
-        await put(state, intent.itemId, intent.locationId, intent.quantity, intent.value)
+        await put(
+          state,
+          intent.itemId,
+          intent.locationId,
+          intent.quantity,
+          intent.value,
+          typed(intent.entered, false),
+        )
         break
       case 'out':
-        await take(state, intent.itemId, intent.locationId, intent.quantity)
+        await take(
+          state,
+          intent.itemId,
+          intent.locationId,
+          intent.quantity,
+          typed(intent.entered, true),
+        )
         break
       case 'shift': {
         const from = await balanceOf(intent.itemId, intent.fromLocationId)
@@ -240,15 +287,27 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         const to = await balanceOf(intent.itemId, intent.toLocationId)
         from.quantity -= intent.quantity
         to.quantity += intent.quantity
-        line(intent.itemId, intent.fromLocationId, -intent.quantity, 0n)
-        line(intent.itemId, intent.toLocationId, intent.quantity, 0n)
+        line(
+          intent.itemId,
+          intent.fromLocationId,
+          -intent.quantity,
+          0n,
+          typed(intent.entered, true),
+        )
+        line(intent.itemId, intent.toLocationId, intent.quantity, 0n, typed(intent.entered, false))
         break
       }
       case 'set': {
         const balance = await balanceOf(intent.itemId, intent.locationId)
         const variance = intent.counted - balance.quantity
         if (variance < 0n) {
-          await take(state, intent.itemId, intent.locationId, -variance)
+          await take(
+            state,
+            intent.itemId,
+            intent.locationId,
+            -variance,
+            typed(intent.entered, false),
+          )
         } else if (variance > 0n) {
           let value: bigint
           if (state.quantity > 0n) {
@@ -267,7 +326,14 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
               'Give a unitCost on the count line for stock found where the books show none.',
             )
           }
-          await put(state, intent.itemId, intent.locationId, variance, value)
+          await put(
+            state,
+            intent.itemId,
+            intent.locationId,
+            variance,
+            value,
+            typed(intent.entered, false),
+          )
         }
         break
       }

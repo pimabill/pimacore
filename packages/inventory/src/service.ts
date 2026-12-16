@@ -3,6 +3,7 @@ import { documentsApi } from '@pimacore/documents'
 import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
   createLocation,
+  expiringWithin,
   getMove,
   inventoryDeps,
   inventoryOperations,
@@ -11,10 +12,12 @@ import {
   listLocations,
   listMoves,
   listStockItems,
+  setTracking,
+  stockByLot,
   stockLevels,
   trackItem,
 } from './operations'
-import { inventoryAddedColumns, inventoryTables } from './schema'
+import { inventoryAddedColumns, inventoryLotTables, inventoryTables } from './schema'
 import type {
   CountInput,
   CreateLocationInput,
@@ -23,8 +26,11 @@ import type {
   IssueInput,
   ListMovesFilter,
   Location,
+  LotStock,
   Move,
   ReceiveInput,
+  SetTrackingInput,
+  StockByLotFilter,
   StockItem,
   StockLevel,
   StockLevelsFilter,
@@ -37,8 +43,14 @@ export interface InventoryService {
   listLocations(ctx: Ctx): Promise<Location[]>
   /** Start tracking a catalog item's stock. Tracking twice changes nothing. */
   track(ctx: Ctx, itemId: string): Promise<StockItem>
+  /** Choose how an item's stock is identified. Refused with `TRACKING_LOCKED` while the item has stock. */
+  setTracking(ctx: Ctx, input: SetTrackingInput): Promise<StockItem>
   items(ctx: Ctx, itemIds?: readonly string[]): Promise<StockItem[]>
   levels(ctx: Ctx, filter?: StockLevelsFilter): Promise<StockLevel[]>
+  /** Quantity per lot and location; lots with nothing left are left out unless `includeEmpty`. */
+  stockByLot(ctx: Ctx, filter?: StockByLotFilter): Promise<LotStock[]>
+  /** Lots with stock that expire within `days` of today, or already have, earliest first. */
+  expiringWithin(ctx: Ctx, days: number, locationId?: string): Promise<LotStock[]>
   receive(ctx: Ctx, input: ReceiveInput): Promise<Move>
   issue(ctx: Ctx, input: IssueInput): Promise<Move>
   transfer(ctx: Ctx, input: TransferInput): Promise<Move>
@@ -63,10 +75,14 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
     id: 'inventory',
     version: '0.1.0',
     deps: fromDocuments ? { ...inventoryDeps, documents: documentsApi } : inventoryDeps,
-    tables: inventoryTables.map((def) => ({ name: def.name, tenantScoped: def.tenantScoped })),
+    tables: [...inventoryTables, ...inventoryLotTables].map((def) => ({
+      name: def.name,
+      tenantScoped: def.tenantScoped,
+    })),
     migrations: [
       ...inventoryTables.flatMap((def) => tableMigrations(def)),
       ...inventoryAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+      ...inventoryLotTables.flatMap((def) => tableMigrations(def)),
     ],
     provides: [itemUnitUsage],
     services: {
@@ -74,9 +90,17 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
         createLocation: (ctx, input) => runtime.run(createLocation, ctx, input),
         listLocations: (ctx) => runtime.run(listLocations, ctx, {}),
         track: (ctx, itemId) => runtime.run(trackItem, ctx, { itemId }),
+        setTracking: (ctx, input) => runtime.run(setTracking, ctx, input),
         items: (ctx, itemIds) =>
           runtime.run(listStockItems, ctx, itemIds === undefined ? {} : { itemIds: [...itemIds] }),
         levels: (ctx, filter = {}) => runtime.run(stockLevels, ctx, filter),
+        stockByLot: (ctx, filter = {}) => runtime.run(stockByLot, ctx, filter),
+        expiringWithin: (ctx, days, locationId) =>
+          runtime.run(
+            expiringWithin,
+            ctx,
+            locationId === undefined ? { days } : { days, locationId },
+          ),
         receive: (ctx, input) => runtime.run(receive, ctx, input),
         issue: (ctx, input) => runtime.run(issue, ctx, input),
         transfer: (ctx, input) => runtime.run(transfer, ctx, input),
@@ -87,9 +111,14 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
         verify: (ctx) => runtime.run(verify, ctx, {}),
       }),
     },
-    commands: [createLocation, trackItem, receive, issue, transfer, count, reverse],
+    commands: [createLocation, trackItem, setTracking, receive, issue, transfer, count, reverse],
     queries: [...inventoryQueries, verify],
-    emits: ['inventory.location.created', 'inventory.item.tracked', 'inventory.moved'],
+    emits: [
+      'inventory.location.created',
+      'inventory.item.tracked',
+      'inventory.item.tracking_changed',
+      'inventory.moved',
+    ],
     listensTo: fromDocuments ? ['document.posted', 'document.voided'] : [],
     ...(fromDocuments ? { on: handlers } : {}),
     permissions: ['inventory.read', 'inventory.write', 'inventory.adjust'],

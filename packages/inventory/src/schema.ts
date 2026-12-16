@@ -95,6 +95,44 @@ export const inventoryTables: readonly TableDef[] = [
   inventoryMoveLineTable,
 ]
 
+/** A batch of one item, identified by the code printed on it. Receiving into an existing code adds to the lot. */
+export const inventoryLotTable: TableDef = table('inventory_lot', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('id').notNull())
+  t.column(col.text('item_id').notNull())
+  t.column(col.text('code').notNull())
+  // The last day the lot may be sold or used; null for items that do not expire.
+  t.column(col.text('expires_on'))
+  t.column(col.text('received_on').notNull())
+  t.column(col.timestamp('created_at').notNull())
+  t.primaryKey('tenant_id', 'id')
+  t.unique('uq_inventory_lot_code', ['tenant_id', 'item_id', 'code'])
+  t.index('ix_inventory_lot_expiry', ['tenant_id', 'expires_on'])
+  t.foreignKey(['tenant_id', 'item_id'], 'inventory_item', ['tenant_id', 'item_id'])
+})
+
+/**
+ * Quantity of one lot at one location, with its share of the item's value.
+ * Lot balances are a breakdown of the item and location balances and always sum to them.
+ */
+export const inventoryLotBalanceTable: TableDef = table('inventory_lot_balance', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('item_id').notNull())
+  t.column(col.text('location_id').notNull())
+  t.column(col.text('lot_id').notNull())
+  t.column(col.bigint('quantity_micro').notNull().default(0))
+  t.column(col.bigint('value_minor').notNull().default(0))
+  t.primaryKey('tenant_id', 'item_id', 'location_id', 'lot_id')
+  t.index('ix_inventory_lot_balance_lot', ['tenant_id', 'lot_id'])
+  t.foreignKey(['tenant_id', 'item_id'], 'inventory_item', ['tenant_id', 'item_id'])
+  t.foreignKey(['tenant_id', 'location_id'], 'inventory_location', ['tenant_id', 'id'])
+  t.foreignKey(['tenant_id', 'lot_id'], 'inventory_lot', ['tenant_id', 'id'])
+  t.check(sql`${sql.id('quantity_micro')} >= 0`)
+})
+
+/** Tables added after the first release; their migration steps follow the columns below. */
+export const inventoryLotTables: readonly TableDef[] = [inventoryLotTable, inventoryLotBalanceTable]
+
 /**
  * Columns added to tables after their first release, each its own migration
  * step. The table definitions above stay as they were released.
@@ -103,4 +141,8 @@ export const inventoryAddedColumns: readonly { table: string; column: ColumnDef 
   // What the user typed on a line given in one of the item's units; null when the line was in the base unit.
   { table: 'inventory_move_line', column: col.text('entered_unit').build() },
   { table: 'inventory_move_line', column: col.text('entered_quantity').build() },
+  // How the item is tracked: 'none', 'lot' or 'lot_expiry'.
+  { table: 'inventory_item', column: col.text('tracking').notNull().default('none').build() },
+  // The lot a move line took stock from or put it into; null for items without lots.
+  { table: 'inventory_move_line', column: col.text('lot_id').build() },
 ]

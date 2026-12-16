@@ -120,6 +120,107 @@ await erp.catalog.removeItemUnit(ctx, sugar.id, 'g')
 
 Defining a unit again with the same factor changes nothing. A unit that any move used keeps its factor and cannot be removed: both fail with `UNIT_IN_USE`. An item's base unit cannot change while it has other units defined.
 
+## Lots and expiry
+
+By default an item's stock is one pool. For goods that are bought in batches, such as medicine or food, track the item by lot, or by lot with an expiry date:
+
+```ts
+await erp.inventory.track(ctx, paracetamol.id)
+await erp.inventory.setTracking(ctx, { itemId: paracetamol.id, tracking: 'lot_expiry' })
+```
+
+| `tracking` | Stock is kept |
+|---|---|
+| `none` (default) | As one pool, as described above |
+| `lot` | By lot code |
+| `lot_expiry` | By lot code, each lot with an expiry date |
+
+Tracking can change only while the item has no stock; otherwise `setTracking` fails with `TRACKING_LOCKED`. Items that stay `none` behave exactly as before, and moves on their lines return `lotId: null`.
+
+**Receiving.** Give each line the lot code, and for `lot_expiry` the lot's last day of use. Receiving into a code the item already has adds to that lot; giving that lot another expiry date fails with `LOT_EXPIRY_MISMATCH`.
+
+```ts
+await erp.inventory.receive(ctx, {
+  locationId: shop.id,
+  lines: [
+    {
+      itemId: paracetamol.id,
+      quantity: '200',
+      unitCost: Money.of(150n, 'UGX'),
+      lot: 'PCM-2411',
+      expiresOn: '2027-03-31',
+    },
+  ],
+  idempotencyKey: 'grn-0501',
+})
+```
+
+A line without `lot` fails with `LOT_REQUIRED`, and a `lot_expiry` line without `expiresOn` with `EXPIRY_REQUIRED`. A lot that expires today can still be sold today; it is expired from the next day.
+
+**Issuing and transferring.** Without further input, stock is picked for you:
+
+- `fefo` (first expiry, first out) takes the lot that expires first, then the one received first. It is the default for `lot_expiry` items.
+- `fifo` (first in, first out) takes the lot received first. It is the default for `lot` items.
+
+When lots tie, the one created first goes first. A line can ask for the other rule with `pick: 'fifo'` or `pick: 'fefo'`. **Expired lots are never picked automatically.** If the lots in date cannot cover the quantity, the move fails with `INSUFFICIENT_STOCK` and nothing is written, even when expired stock would have covered it.
+
+```ts
+await erp.inventory.issue(ctx, {
+  locationId: shop.id,
+  lines: [{ itemId: paracetamol.id, quantity: '30' }],   // picked by expiry
+  idempotencyKey: 'sale-0099',
+})
+```
+
+To take particular lots, name them. `quantity` can then be left out; if given it must equal the lots' total. A lot that is already expired is refused with `LOT_EXPIRED` unless the line says `allowExpired: true`, and the move's audit entry then lists the expired lots taken.
+
+```ts
+await erp.inventory.issue(ctx, {
+  locationId: shop.id,
+  lines: [
+    {
+      itemId: paracetamol.id,
+      lots: [{ lotId: oldLot.lotId, quantity: '12' }],
+      allowExpired: true,   // writing off expired stock
+    },
+  ],
+  idempotencyKey: 'writeoff-0007',
+})
+```
+
+A lot that does not belong to the item fails with `LOT_UNKNOWN`. `allowExpired` applies only to named lots, and a line names lots or picks by a rule, not both. A transfer picks and carries lots the same way, and the lot's value goes with it. With `unit`, each lot's quantity is in that unit.
+
+**Counting.** A count of a lot item is per lot: give `lot` (and `expiresOn` for `lot_expiry`) on each line, one line per lot. Lots you leave out are not counted. A lot not yet on the books is created, with its value taken as described under cost.
+
+```ts
+await erp.inventory.count(ctx, {
+  locationId: shop.id,
+  lines: [
+    { itemId: paracetamol.id, lot: 'PCM-2411', expiresOn: '2027-03-31', counted: '188' },
+    { itemId: paracetamol.id, lot: 'PCM-2502', expiresOn: '2027-09-30', counted: '40', unitCost: Money.of(150n, 'UGX') },
+  ],
+  idempotencyKey: 'count-2026-12',
+})
+```
+
+**Reversals** return stock to the lots it came from, including a lot that has expired since.
+
+**Invoices and bills.** A posted invoice picks its lot items by the rules above, and voiding it puts the stock back into the same lots. A bill cannot receive lot items, because its lines carry no lot: posting one fails with `LOT_REQUIRED`. Receive them with `receive` and keep the item off the bill's lines.
+
+**Queries.**
+
+```ts
+await erp.inventory.stockByLot(ctx, { itemId: paracetamol.id, locationId: shop.id })
+// [{ lotId, code: 'PCM-2411', expiresOn: '2027-03-31', receivedOn, locationId, quantity: '188', value, expired: false }]
+
+await erp.inventory.expiringWithin(ctx, 60)   // lots with stock expiring in 60 days, or already expired
+await erp.inventory.expiringWithin(ctx, 60, shop.id)
+```
+
+`stockByLot` accepts `itemId`, `locationId` and `lotId`, and leaves out lots with nothing left unless `includeEmpty` is true. `expiringWithin` returns the lots that expire on or before today plus the given days, earliest first; those already expired have `expired: true`.
+
+Lot quantities always add up to the item's quantity at each location. A lot's `value` is its share of the item's value: stock leaves at the item's moving-average cost, shared out across the lots taken in proportion to quantity, so it is not each lot's own purchase cost. `verify` checks that lots, locations and values agree and reports `lot_mismatch` when they do not.
+
 ## Cost
 
 Cost is the moving average across all locations: the item's total value divided by its total quantity. A receipt at a different price changes the average; an issue leaves it unchanged. Issuing the last of an item takes all of its remaining value, so an empty item is never left with value.
@@ -172,12 +273,12 @@ result.issues   // []
 
 ## Concurrency
 
-Every move locks the items it touches, in id order, so two tills selling the last unit at once never both succeed: one takes it and the other gets `INSUFFICIENT_STOCK`. Two identical requests sent at once record one move. The other fails with `RETRYABLE_CONFLICT`; retry the whole transaction and it returns the original.
+Every move locks the items it touches, in id order, and then the lot balances it reads, so two tills selling the last unit at once never both succeed: one takes it and the other gets `INSUFFICIENT_STOCK`. Two identical requests sent at once record one move. The other fails with `RETRYABLE_CONFLICT`; retry the whole transaction and it returns the original.
 
 ## Permissions
 
 | Permission | Allows |
 |---|---|
-| `inventory.read` | Locations, levels, items, moves, verify |
-| `inventory.write` | Locations, tracking, receive, issue, transfer, reverse |
+| `inventory.read` | Locations, levels, stock by lot, expiring lots, items, moves, verify |
+| `inventory.write` | Locations, tracking, setting how an item is tracked, receive, issue, transfer, reverse |
 | `inventory.adjust` | Counts |

@@ -184,9 +184,16 @@
       "statusForCode: function"
     ],
     "@pimacore/inventory": [
+      "EXPIRY_REQUIRED: string",
       "INSUFFICIENT_STOCK: string",
+      "LOT_EXPIRED: string",
+      "LOT_EXPIRY_MISMATCH: string",
+      "LOT_REQUIRED: string",
+      "LOT_UNKNOWN: string",
       "QUANTITY_SCALE: number",
+      "TRACKING_LOCKED: string",
       "createLocation: object",
+      "expiringWithin: object",
       "getMove: object",
       "inventory: function",
       "inventoryAddedColumns: object",
@@ -194,6 +201,9 @@
       "inventoryDeps: object",
       "inventoryItemTable: object",
       "inventoryLocationTable: object",
+      "inventoryLotBalanceTable: object",
+      "inventoryLotTable: object",
+      "inventoryLotTables: object",
       "inventoryMoveLineTable: object",
       "inventoryMoveTable: object",
       "inventoryOperations: function",
@@ -203,6 +213,8 @@
       "listLocations: object",
       "listMoves: object",
       "listStockItems: object",
+      "setTracking: object",
+      "stockByLot: object",
       "stockLevels: object",
       "trackItem: object"
     ],
@@ -2210,6 +2222,29 @@
       }
     },
     {
+      "name": "inventory.item.set_tracking",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Choose how a tracked item’s stock is identified: none (one pool), lot (batches by code) or lot_expiry (batches with an expiry date). Allowed only while the item has no stock.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "tracking": {
+            "type": "string",
+            "enum": ["none", "lot", "lot_expiry"]
+          }
+        },
+        "required": ["itemId", "tracking"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.item.track",
       "kind": "command",
       "module": "inventory",
@@ -2361,6 +2396,38 @@
       }
     },
     {
+      "name": "inventory.stock.by_lot",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Quantity on hand per lot and location, with expiry and each lot’s share of the item’s value. Lots with nothing left are left out unless includeEmpty is true.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lotId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "includeEmpty": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.stock.count",
       "kind": "command",
       "module": "inventory",
@@ -2408,6 +2475,15 @@
                   },
                   "required": ["amount", "currency"],
                   "additionalProperties": false
+                },
+                "lot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "expiresOn": {
+                  "type": "string",
+                  "format": "date"
                 }
               },
               "required": ["itemId", "counted"],
@@ -2431,6 +2507,30 @@
           }
         },
         "required": ["locationId", "lines", "idempotencyKey"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.expiring",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Lots with stock that expire within the given number of days from today, earliest first, including lots that have already expired (marked expired). Optionally for one location.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["days"],
         "additionalProperties": false
       }
     },
@@ -2466,9 +2566,37 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 32
+                },
+                "lots": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lotId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 191
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                      }
+                    },
+                    "required": ["lotId", "quantity"],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 200
+                },
+                "pick": {
+                  "type": "string",
+                  "enum": ["fefo", "fifo"]
+                },
+                "allowExpired": {
+                  "type": "boolean"
                 }
               },
-              "required": ["itemId", "quantity"],
+              "required": ["itemId"],
               "additionalProperties": false
             },
             "minItems": 1,
@@ -2569,6 +2697,15 @@
                   },
                   "required": ["amount", "currency"],
                   "additionalProperties": false
+                },
+                "lot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "expiresOn": {
+                  "type": "string",
+                  "format": "date"
                 }
               },
               "required": ["itemId", "quantity", "unitCost"],
@@ -2637,9 +2774,37 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 32
+                },
+                "lots": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lotId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 191
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                      }
+                    },
+                    "required": ["lotId", "quantity"],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 200
+                },
+                "pick": {
+                  "type": "string",
+                  "enum": ["fefo", "fifo"]
+                },
+                "allowExpired": {
+                  "type": "boolean"
                 }
               },
-              "required": ["itemId", "quantity"],
+              "required": ["itemId"],
               "additionalProperties": false
             },
             "minItems": 1,

@@ -21,11 +21,21 @@ import { documentsApi } from '@pimacore/documents'
 import { ledgerApi } from '@pimacore/ledger'
 import { settingsApi } from '@pimacore/settings'
 import { toBigIntValue } from '@pimacore/storage'
-import { applyMove, type Entered, type Intent, reversalIntents } from './engine'
+import {
+  applyMove,
+  type Entered,
+  type Intent,
+  LOT_REQUIRED,
+  type LotPicking,
+  type LotRef,
+  reversalIntents,
+  TRACKING_LOCKED,
+} from './engine'
 import { fromMicro, toMicro } from './quantity'
 import {
   InventoryStore,
   type ItemRow,
+  type LotRow,
   type MoveRow,
   rowToLocation,
   rowToMove,
@@ -36,7 +46,9 @@ import type {
   InventoryModuleOptions,
   InventoryVerifyResult,
   Location,
+  LotStock,
   Move,
+  QuantityLine,
   StockItem,
   StockLevel,
 } from './types'
@@ -84,10 +96,20 @@ const optionalText = (value: string | undefined) =>
   value === undefined || value.trim().length === 0 ? null : value.trim()
 
 const unitName = s.string({ min: 1, max: 32 }).optional()
+const lotCode = s.string({ min: 1, max: 64 })
+const TRACKINGS = ['none', 'lot', 'lot_expiry'] as const
 const quantityLine = s.object({
   itemId: s.id(),
-  quantity: s.decimal({ positive: true }),
+  quantity: s.decimal({ positive: true }).optional(),
   unit: unitName,
+  lots: s
+    .array(s.object({ lotId: s.id(), quantity: s.decimal({ positive: true }) }), {
+      min: 1,
+      max: 200,
+    })
+    .optional(),
+  pick: s.enum(['fefo', 'fifo'] as const).optional(),
+  allowExpired: s.boolean().optional(),
 })
 
 /**
@@ -105,6 +127,98 @@ async function baseQuantity(
   const { catalog } = useDeps(cx.runtime, inventoryDeps)
   const base = await catalog.toBase(cx.ctx, line.itemId, quantity, line.unit)
   return { micro: toMicro(base, path), entered: { unit: line.unit.trim(), quantity } }
+}
+
+/** The lot a receipt or count line names, from its code and expiry. */
+function lotRef(
+  line: { lot?: string | undefined; expiresOn?: string | undefined },
+  path: string,
+): LotRef | undefined {
+  if (line.lot === undefined) {
+    if (line.expiresOn !== undefined) {
+      throw invalidInput(
+        'An expiry date belongs to a lot, so give the lot code too.',
+        { path: `${path}.lot` },
+        'Add lot to the line, or remove expiresOn.',
+      )
+    }
+    return undefined
+  }
+  return { code: line.lot.trim(), expiresOn: line.expiresOn ?? null }
+}
+
+/**
+ * An issue or transfer line as a quantity in micro base units, with the
+ * lots it names or the rule to pick them by. Lots are converted to the base
+ * unit one by one, so each keeps what was typed for it.
+ */
+async function outQuantity(
+  cx: CommandContext,
+  line: QuantityLine,
+  path: string,
+): Promise<{ micro: bigint; entered?: Entered; pick?: LotPicking }> {
+  if (line.lots === undefined) {
+    if (line.quantity === undefined) {
+      throw invalidInput(
+        `${path} needs a quantity, or the lots to take.`,
+        { path: `${path}.quantity` },
+        'Give quantity, or lots with a quantity each.',
+      )
+    }
+    if (line.allowExpired === true) {
+      throw invalidInput(
+        'allowExpired applies only to lots you name, since expired lots are never picked automatically.',
+        { path: `${path}.allowExpired` },
+        'Name the expired lot in lots, or remove allowExpired.',
+      )
+    }
+    const { micro, entered } = await baseQuantity(cx, line, line.quantity, `${path}.quantity`)
+    return {
+      micro,
+      ...(entered === undefined ? {} : { entered }),
+      ...(line.pick === undefined ? {} : { pick: { strategy: line.pick } }),
+    }
+  }
+  if (line.pick !== undefined) {
+    throw invalidInput(
+      'A line names its lots or picks by a rule, not both.',
+      { path: `${path}.pick` },
+      'Remove pick, or remove lots.',
+    )
+  }
+  const lots: { lotId: string; quantity: bigint; entered?: Entered }[] = []
+  for (const [index, entry] of line.lots.entries()) {
+    if (lots.some((other) => other.lotId === entry.lotId)) {
+      throw invalidInput(
+        `Lot ${entry.lotId} is named twice.`,
+        { path: `${path}.lots[${index}].lotId` },
+        'Name each lot once, with its total quantity.',
+      )
+    }
+    const { micro, entered } = await baseQuantity(
+      cx,
+      line,
+      entry.quantity,
+      `${path}.lots[${index}].quantity`,
+    )
+    lots.push({
+      lotId: entry.lotId,
+      quantity: micro,
+      ...(entered === undefined ? {} : { entered }),
+    })
+  }
+  const micro = lots.reduce((sum, entry) => sum + entry.quantity, 0n)
+  if (line.quantity !== undefined) {
+    const stated = (await baseQuantity(cx, line, line.quantity, `${path}.quantity`)).micro
+    if (stated !== micro) {
+      throw invalidInput(
+        `${path} says ${line.quantity} but its lots add up to ${fromMicro(micro)}.`,
+        { path: `${path}.quantity` },
+        'Leave quantity out when you name lots, or make it equal to their sum.',
+      )
+    }
+  }
+  return { micro, pick: { lots, allowExpired: line.allowExpired === true } }
 }
 
 /** The units a module's lines were entered in, so the catalog can refuse to remove one that is used. */
@@ -180,6 +294,7 @@ export const trackItem = defineCommand({
       currency: item.unitPrice.currency,
       quantity_micro: 0n,
       value_minor: 0n,
+      tracking: 'none',
       created_at: now,
       updated_at: now,
     }
@@ -204,6 +319,52 @@ export const trackItem = defineCommand({
   },
 })
 
+export const setTracking = defineCommand({
+  name: 'inventory.item.set_tracking',
+  permission: 'inventory.write',
+  description:
+    'Choose how a tracked item’s stock is identified: none (one pool), lot (batches by code) or lot_expiry (batches with an expiry date). Allowed only while the item has no stock.',
+  input: s.object({ itemId: s.id(), tracking: s.enum(TRACKINGS) }),
+  async handler(cx, input): Promise<StockItem> {
+    const store = await InventoryStore.open(cx.runtime, cx.ctx)
+    const row = await store.item(input.itemId, true)
+    if (row === undefined) {
+      throw invalidInput(
+        `Item ${input.itemId} is not tracked in inventory.`,
+        { itemId: input.itemId },
+        'Track the item with inventory.item.track before choosing how its stock is identified.',
+      )
+    }
+    if (row.tracking === input.tracking) {
+      cx.unchanged('tracking already set')
+      return rowToStockItem(row)
+    }
+    if (toBigIntValue(row.quantity_micro) !== 0n) {
+      throw new ErpError({
+        code: TRACKING_LOCKED,
+        message: `Item ${input.itemId} holds ${fromMicro(toBigIntValue(row.quantity_micro))}, so its tracking cannot change from ${row.tracking} to ${input.tracking}.`,
+        fix: 'Issue or count the stock down to zero first, change the tracking, then receive the stock again with its lots.',
+        details: { itemId: input.itemId, tracking: row.tracking, requested: input.tracking },
+      })
+    }
+    const now = cx.runtime.clock.now().toISOString()
+    await store.setTracking(input.itemId, input.tracking, now)
+    cx.audit({
+      action: 'inventory.item.tracking_changed',
+      entityType: 'inventory_item',
+      entityId: input.itemId,
+      changes: { tracking: { from: row.tracking, to: input.tracking } },
+    })
+    cx.emit({
+      type: 'inventory.item.tracking_changed',
+      payload: { itemId: input.itemId, from: row.tracking, to: input.tracking },
+      aggregateType: 'inventory_item',
+      aggregateId: input.itemId,
+    })
+    return rowToStockItem({ ...row, tracking: input.tracking, updated_at: now })
+  },
+})
+
 /** The commands that move stock. Built per `inventory(options)` for the configured accounts. */
 export function inventoryOperations(options: InventoryModuleOptions = {}) {
   const account = accountResolver(options)
@@ -221,6 +382,8 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           quantity: s.decimal({ positive: true }),
           unit: unitName,
           unitCost: s.money(),
+          lot: lotCode.optional(),
+          expiresOn: s.date().optional(),
         }),
         { min: 1, max: 500 },
       ),
@@ -241,6 +404,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           entry.quantity,
           `lines[${index}].quantity`,
         )
+        const lot = lotRef(entry, `lines[${index}]`)
         intents.push({
           op: 'in',
           itemId: entry.itemId,
@@ -249,6 +413,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           // The cost is per the unit the line was entered in, so the value is exact.
           value: entry.unitCost.timesDecimal(entry.quantity, 'half-up').amount,
           ...(entered === undefined ? {} : { entered }),
+          ...(lot === undefined ? {} : { lot }),
         })
       }
       await checkCurrencies(
@@ -297,18 +462,14 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         request: { op: 'issue', ...input },
         intents: await Promise.all(
           input.lines.map(async (entry, index): Promise<Intent> => {
-            const { micro, entered } = await baseQuantity(
-              cx,
-              entry,
-              entry.quantity,
-              `lines[${index}].quantity`,
-            )
+            const { micro, entered, pick } = await outQuantity(cx, entry, `lines[${index}]`)
             return {
               op: 'out',
               itemId: entry.itemId,
               locationId: input.locationId,
               quantity: micro,
               ...(entered === undefined ? {} : { entered }),
+              ...(pick === undefined ? {} : { pick }),
             }
           }),
         ),
@@ -346,12 +507,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         request: { op: 'transfer', ...input },
         intents: await Promise.all(
           input.lines.map(async (entry, index): Promise<Intent> => {
-            const { micro, entered } = await baseQuantity(
-              cx,
-              entry,
-              entry.quantity,
-              `lines[${index}].quantity`,
-            )
+            const { micro, entered, pick } = await outQuantity(cx, entry, `lines[${index}]`)
             return {
               op: 'shift',
               itemId: entry.itemId,
@@ -359,6 +515,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
               toLocationId: input.toLocationId,
               quantity: micro,
               ...(entered === undefined ? {} : { entered }),
+              ...(pick === undefined ? {} : { pick }),
             }
           }),
         ),
@@ -382,6 +539,8 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           counted: s.decimal({ nonNegative: true }),
           unit: unitName,
           unitCost: s.money().optional(),
+          lot: lotCode.optional(),
+          expiresOn: s.date().optional(),
         }),
         { min: 1, max: 1000 },
       ),
@@ -390,14 +549,17 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     async handler(cx, input): Promise<Move> {
       const seen = new Set<string>()
       for (const [index, entry] of input.lines.entries()) {
-        if (seen.has(entry.itemId)) {
+        const key = `${entry.itemId}\u0000${entry.lot?.trim() ?? ''}`
+        if (seen.has(key)) {
           throw invalidInput(
-            `Item ${entry.itemId} is counted twice.`,
+            entry.lot === undefined
+              ? `Item ${entry.itemId} is counted twice.`
+              : `Lot ${entry.lot} of item ${entry.itemId} is counted twice.`,
             { path: `lines[${index}].itemId` },
-            'Count each item once per location.',
+            'Count each item, or each lot of an item, once per location.',
           )
         }
-        seen.add(entry.itemId)
+        seen.add(key)
       }
       return applyMove(cx, {
         kind: 'count',
@@ -417,6 +579,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
               entry.counted,
               `lines[${index}].counted`,
             )
+            const lot = lotRef(entry, `lines[${index}]`)
             return {
               op: 'set',
               itemId: entry.itemId,
@@ -424,6 +587,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
               counted: micro,
               unitCost: entry.unitCost ?? null,
               ...(entered === undefined ? {} : { entered }),
+              ...(lot === undefined ? {} : { lot }),
             }
           }),
         ),
@@ -471,7 +635,8 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           document.lines.flatMap((entry) => (entry.itemId === null ? [] : [entry.itemId])),
         ),
       ]
-      const tracked = new Set((await store.items(itemIds)).map((row) => row.item_id))
+      const rows = await store.items(itemIds)
+      const tracked = new Set(rows.map((row) => row.item_id))
       const lines = document.lines.filter(
         (entry) => entry.itemId !== null && tracked.has(entry.itemId),
       )
@@ -488,6 +653,17 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         )
       }
       const invoice = type === 'invoice'
+      const withLots = rows.find(
+        (row) => row.tracking !== 'none' && lines.some((entry) => entry.itemId === row.item_id),
+      )
+      if (!invoice && withLots !== undefined) {
+        throw new ErpError({
+          code: LOT_REQUIRED,
+          message: `Bill ${documentId} has item ${withLots.item_id}, which is tracked by lot, and a bill line carries no lot.`,
+          fix: 'Receive lot-tracked items with inventory.stock.receive, giving each lot code, and leave their item off the bill lines.',
+          details: { documentId, itemId: withLots.item_id },
+        })
+      }
       await applyMove(cx, {
         kind: invoice ? 'issue' : 'receipt',
         locationId,
@@ -605,6 +781,60 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
             kind: 'location_mismatch',
             entityId: balance.item_id,
             message: `Item ${balance.item_id} at location ${balance.location_id} holds ${fromMicro(toBigIntValue(balance.quantity_micro))}; its moves there add up to ${fromMicro(atLocation.get(key) ?? 0n)}.`,
+          })
+        }
+      }
+      const lotBalances = await store.lotBalances()
+      const lotQuantity = new Map<string, bigint>()
+      const lotValue = new Map<string, bigint>()
+      const atLot = new Map<string, bigint>()
+      for (const balance of lotBalances) {
+        const where = `${balance.item_id}\u0000${balance.location_id}`
+        lotQuantity.set(
+          where,
+          (lotQuantity.get(where) ?? 0n) + toBigIntValue(balance.quantity_micro),
+        )
+        lotValue.set(
+          balance.item_id,
+          (lotValue.get(balance.item_id) ?? 0n) + toBigIntValue(balance.value_minor),
+        )
+        atLot.set(
+          `${balance.lot_id}\u0000${balance.location_id}`,
+          toBigIntValue(balance.quantity_micro),
+        )
+      }
+      const movedLot = new Map<string, bigint>()
+      for (const entry of lines) {
+        if (entry.lot_id === null) continue
+        const key = `${entry.lot_id}\u0000${entry.location_id}`
+        movedLot.set(key, (movedLot.get(key) ?? 0n) + toBigIntValue(entry.quantity_micro))
+      }
+      for (const key of new Set([...atLot.keys(), ...movedLot.keys()])) {
+        if ((atLot.get(key) ?? 0n) !== (movedLot.get(key) ?? 0n)) {
+          const [lotId = '', locationId = ''] = key.split('\u0000')
+          issues.push({
+            kind: 'lot_mismatch',
+            entityId: lotId,
+            message: `Lot ${lotId} at location ${locationId} holds ${fromMicro(atLot.get(key) ?? 0n)}; its moves there add up to ${fromMicro(movedLot.get(key) ?? 0n)}.`,
+          })
+        }
+      }
+      for (const row of items.filter((entry) => entry.tracking !== 'none')) {
+        for (const balance of balances.filter((entry) => entry.item_id === row.item_id)) {
+          const lotted = lotQuantity.get(`${row.item_id}\u0000${balance.location_id}`) ?? 0n
+          if (lotted !== toBigIntValue(balance.quantity_micro)) {
+            issues.push({
+              kind: 'lot_mismatch',
+              entityId: row.item_id,
+              message: `Item ${row.item_id} holds ${fromMicro(toBigIntValue(balance.quantity_micro))} at location ${balance.location_id} but its lots add up to ${fromMicro(lotted)}.`,
+            })
+          }
+        }
+        if ((lotValue.get(row.item_id) ?? 0n) !== toBigIntValue(row.value_minor)) {
+          issues.push({
+            kind: 'lot_mismatch',
+            entityId: row.item_id,
+            message: `Item ${row.item_id} is valued at ${toBigIntValue(row.value_minor)} but its lots add up to ${lotValue.get(row.item_id) ?? 0n}.`,
           })
         }
       }
@@ -801,12 +1031,122 @@ export const getMove = defineQuery({
   },
 })
 
-export const inventoryQueries = [listLocations, listStockItems, stockLevels, listMoves, getMove]
+function lotStockOf(
+  balance: {
+    item_id: string
+    location_id: string
+    lot_id: string
+    quantity_micro: bigint
+    value_minor: bigint
+  },
+  lot: LotRow,
+  currency: string,
+  today: string,
+): LotStock {
+  return {
+    itemId: balance.item_id,
+    lotId: lot.id,
+    code: lot.code,
+    expiresOn: lot.expires_on,
+    receivedOn: lot.received_on,
+    locationId: balance.location_id,
+    quantity: fromMicro(toBigIntValue(balance.quantity_micro)),
+    value: Money.of(toBigIntValue(balance.value_minor), currency),
+    expired: lot.expires_on !== null && lot.expires_on < today,
+  }
+}
+
+async function lotStock(
+  cx: { runtime: ModuleRuntime; ctx: Ctx },
+  filter: { itemId?: string; locationId?: string; lotId?: string; includeEmpty: boolean },
+): Promise<LotStock[]> {
+  const store = await InventoryStore.open(cx.runtime, cx.ctx)
+  const balances = (
+    await store.lotBalances({
+      ...(filter.itemId === undefined ? {} : { itemId: filter.itemId }),
+      ...(filter.locationId === undefined ? {} : { locationId: filter.locationId }),
+      ...(filter.lotId === undefined ? {} : { lotId: filter.lotId }),
+    })
+  ).filter((row) => filter.includeEmpty || toBigIntValue(row.quantity_micro) > 0n)
+  const lots = new Map(
+    (await store.lots([...new Set(balances.map((row) => row.lot_id))])).map((lot) => [lot.id, lot]),
+  )
+  const currencies = new Map(
+    (await store.items([...new Set(balances.map((row) => row.item_id))])).map((row) => [
+      row.item_id,
+      row.currency,
+    ]),
+  )
+  const stock: LotStock[] = []
+  for (const row of balances) {
+    const lot = lots.get(row.lot_id)
+    const currency = currencies.get(row.item_id)
+    if (lot !== undefined && currency !== undefined) {
+      stock.push(lotStockOf(row, lot, currency, today(cx)))
+    }
+  }
+  return stock
+}
+
+export const stockByLot = defineQuery({
+  name: 'inventory.stock.by_lot',
+  permission: 'inventory.read',
+  description:
+    'Quantity on hand per lot and location, with expiry and each lot’s share of the item’s value. Lots with nothing left are left out unless includeEmpty is true.',
+  input: s.object({
+    itemId: s.id().optional(),
+    locationId: s.id().optional(),
+    lotId: s.id().optional(),
+    includeEmpty: s.boolean().optional(),
+  }),
+  async handler(cx, input): Promise<LotStock[]> {
+    return lotStock(cx, { ...input, includeEmpty: input.includeEmpty === true })
+  },
+})
+
+export const expiringWithin = defineQuery({
+  name: 'inventory.stock.expiring',
+  permission: 'inventory.read',
+  description:
+    'Lots with stock that expire within the given number of days from today, earliest first, including lots that have already expired (marked expired). Optionally for one location.',
+  input: s.object({
+    days: s.integer({ min: 0, max: 3650 }),
+    locationId: s.id().optional(),
+  }),
+  async handler(cx, input): Promise<LotStock[]> {
+    const limit = new Date(`${today(cx)}T00:00:00Z`)
+    limit.setUTCDate(limit.getUTCDate() + input.days)
+    const until = limit.toISOString().slice(0, 10)
+    const stock = await lotStock(cx, {
+      ...(input.locationId === undefined ? {} : { locationId: input.locationId }),
+      includeEmpty: false,
+    })
+    return stock
+      .filter((entry) => entry.expiresOn !== null && entry.expiresOn <= until)
+      .sort(
+        (a, b) =>
+          (a.expiresOn ?? '').localeCompare(b.expiresOn ?? '') ||
+          a.code.localeCompare(b.code) ||
+          a.locationId.localeCompare(b.locationId),
+      )
+  },
+})
+
+export const inventoryQueries = [
+  listLocations,
+  listStockItems,
+  stockLevels,
+  stockByLot,
+  expiringWithin,
+  listMoves,
+  getMove,
+]
 
 /** The inventory module's public operations by name, with their input and result types, for typed clients. */
 export type InventoryOperations = PublicOperations<
   | typeof createLocation
   | typeof trackItem
+  | typeof setTracking
   | ReturnType<typeof inventoryOperations>['receive']
   | ReturnType<typeof inventoryOperations>['issue']
   | ReturnType<typeof inventoryOperations>['transfer']

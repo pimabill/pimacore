@@ -640,6 +640,83 @@
           "sqlite.full": "cd1f88ecfcaeae1c57cc66503a8a7be6a5d761a5e582aded7db10a06005e756e",
           "sqlite.guardless": "cd1f88ecfcaeae1c57cc66503a8a7be6a5d761a5e582aded7db10a06005e756e"
         }
+      },
+      {
+        "id": "inventory_item.column.tracking",
+        "checksums": {
+          "postgres.full": "4ed800cea86bb6aa46a9c3aa51abb8fcc279d35ba671d2e27e211a4ba047c81c",
+          "postgres.guardless": "4ed800cea86bb6aa46a9c3aa51abb8fcc279d35ba671d2e27e211a4ba047c81c",
+          "mysql.full": "a87b48a83401cb8286f53b25454e555859974386879c192308a8f5cb8c87a4cb",
+          "mysql.guardless": "a87b48a83401cb8286f53b25454e555859974386879c192308a8f5cb8c87a4cb",
+          "sqlite.full": "4ed800cea86bb6aa46a9c3aa51abb8fcc279d35ba671d2e27e211a4ba047c81c",
+          "sqlite.guardless": "4ed800cea86bb6aa46a9c3aa51abb8fcc279d35ba671d2e27e211a4ba047c81c"
+        }
+      },
+      {
+        "id": "inventory_move_line.column.lot_id",
+        "checksums": {
+          "postgres.full": "121862e789c35f4d145973c6101f277fec36e1d104f7084ce26f85f5f10ff1c4",
+          "postgres.guardless": "121862e789c35f4d145973c6101f277fec36e1d104f7084ce26f85f5f10ff1c4",
+          "mysql.full": "42ade9b690d9d326f12ea145203b2bff1a0b25ba4c67c22287c594d5b8f90373",
+          "mysql.guardless": "42ade9b690d9d326f12ea145203b2bff1a0b25ba4c67c22287c594d5b8f90373",
+          "sqlite.full": "121862e789c35f4d145973c6101f277fec36e1d104f7084ce26f85f5f10ff1c4",
+          "sqlite.guardless": "121862e789c35f4d145973c6101f277fec36e1d104f7084ce26f85f5f10ff1c4"
+        }
+      },
+      {
+        "id": "inventory_lot.create",
+        "checksums": {
+          "postgres.full": "15db6a32c4913f6cd63d59ee540ba17baa573e008ef5c1bd7461044fcc3f74b1",
+          "postgres.guardless": "3e540873e1e2921aa6ad0ed7f15d155cee8c7dd5a10adb4e2ead9fa173ee605b",
+          "mysql.full": "99c342f42dd0723c1d1a38fe1cec9815040ee8ae7f662e83b98ba04542f32f9a",
+          "mysql.guardless": "b492fbbd8e93c25ff593dd57e7bcc112e11f073d85735161ccec4e5419db1b19",
+          "sqlite.full": "3aa6767dc59f4044e03751fe02d1360d0de1514f00beaeec1573d02c5661e81d",
+          "sqlite.guardless": "c41ccdbbd86272ff43f1343df53498252f9ecbe1bdd7d0a431c3b23b43f62e53"
+        }
+      },
+      {
+        "id": "inventory_lot.unique.uq_inventory_lot_code",
+        "checksums": {
+          "postgres.full": "f093097a38204662450241213e8aad07f2417c9b246972712efe5984f00879c7",
+          "postgres.guardless": "f093097a38204662450241213e8aad07f2417c9b246972712efe5984f00879c7",
+          "mysql.full": "434ddbe674a7546754b7792d3279675c3bc245acd4aa49483e294ede3e69a4a6",
+          "mysql.guardless": "434ddbe674a7546754b7792d3279675c3bc245acd4aa49483e294ede3e69a4a6",
+          "sqlite.full": "f093097a38204662450241213e8aad07f2417c9b246972712efe5984f00879c7",
+          "sqlite.guardless": "f093097a38204662450241213e8aad07f2417c9b246972712efe5984f00879c7"
+        }
+      },
+      {
+        "id": "inventory_lot.index.ix_inventory_lot_expiry",
+        "checksums": {
+          "postgres.full": "98ca440a73c32a27f0bebb93d581e52b5f135567ef23a73ebd17328d430585ca",
+          "postgres.guardless": "98ca440a73c32a27f0bebb93d581e52b5f135567ef23a73ebd17328d430585ca",
+          "mysql.full": "56f587d7f84cd1d34782f9a6a138fe64d32adbf5e2d5184b063c1a942823f5e6",
+          "mysql.guardless": "56f587d7f84cd1d34782f9a6a138fe64d32adbf5e2d5184b063c1a942823f5e6",
+          "sqlite.full": "98ca440a73c32a27f0bebb93d581e52b5f135567ef23a73ebd17328d430585ca",
+          "sqlite.guardless": "98ca440a73c32a27f0bebb93d581e52b5f135567ef23a73ebd17328d430585ca"
+        }
+      },
+      {
+        "id": "inventory_lot_balance.create",
+        "checksums": {
+          "postgres.full": "9ce3608bc372247188b8fc2a919ad5a34edcc79768c4cdeb3ae5603a85c32c02",
+          "postgres.guardless": "868f191639b0c15cc06d62eefa92beb91aa8cd273bd8dd59f970fa0caa806d0e",
+          "mysql.full": "a4c54d4c3f356f93c45ca136b6e52337a32c8e16ceaefc710efba608c906700b",
+          "mysql.guardless": "a7cb5c75b2ff08e8e22dc3cacb55b6fedb2c03900421f5d731f58753adb86ac6",
+          "sqlite.full": "a0ed6a397484d80c0688e5d72ce8562dee09dc5d33f45c6b7a3f362c33fd5877",
+          "sqlite.guardless": "3318c0f32079f173601e497d814177438246a3d63f41b7f1085dfa7e9c30875d"
+        }
+      },
+      {
+        "id": "inventory_lot_balance.index.ix_inventory_lot_balance_lot",
+        "checksums": {
+          "postgres.full": "7d840b18d42d7cd0a7dde2372a7be1651ae1b8af46667b7d50f83695d2b91491",
+          "postgres.guardless": "7d840b18d42d7cd0a7dde2372a7be1651ae1b8af46667b7d50f83695d2b91491",
+          "mysql.full": "24a66b11748f155a20fc93a4875f3e27ca169335c5bdf8ef1ab3b6c70b009073",
+          "mysql.guardless": "24a66b11748f155a20fc93a4875f3e27ca169335c5bdf8ef1ab3b6c70b009073",
+          "sqlite.full": "7d840b18d42d7cd0a7dde2372a7be1651ae1b8af46667b7d50f83695d2b91491",
+          "sqlite.guardless": "7d840b18d42d7cd0a7dde2372a7be1651ae1b8af46667b7d50f83695d2b91491"
+        }
       }
     ],
     "ledger": [

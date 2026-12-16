@@ -20,7 +20,7 @@ import {
   toNullableString,
 } from '@pimacore/storage'
 import { fromMicro } from './quantity'
-import type { ListMovesFilter, Location, Move, MoveKind, StockItem } from './types'
+import type { ListMovesFilter, Location, Move, MoveKind, StockItem, Tracking } from './types'
 
 /** Typed access to the inventory tables for one tenant. Not part of the public API. */
 
@@ -39,8 +39,28 @@ export interface ItemRow {
   currency: string
   quantity_micro: bigint
   value_minor: bigint
+  tracking: string
   created_at: string
   updated_at: string
+}
+
+export interface LotRow {
+  tenant_id: string
+  id: string
+  item_id: string
+  code: string
+  expires_on: string | null
+  received_on: string
+  created_at: string
+}
+
+export interface LotBalanceRow {
+  tenant_id: string
+  item_id: string
+  location_id: string
+  lot_id: string
+  quantity_micro: bigint
+  value_minor: bigint
 }
 
 export interface BalanceRow {
@@ -80,6 +100,7 @@ export interface MoveLineRow {
   value_minor: bigint
   entered_unit: string | null
   entered_quantity: string | null
+  lot_id: string | null
 }
 
 export interface InventoryDatabase {
@@ -88,6 +109,8 @@ export interface InventoryDatabase {
   inventory_balance: BalanceRow
   inventory_move: MoveRow
   inventory_move_line: MoveLineRow
+  inventory_lot: LotRow
+  inventory_lot_balance: LotBalanceRow
 }
 
 const iso = (value: string): string => toNullableIso(value) ?? value
@@ -107,6 +130,7 @@ export function rowToStockItem(row: ItemRow): StockItem {
   const value = Money.of(toBigIntValue(row.value_minor), row.currency)
   return {
     itemId: row.item_id,
+    tracking: row.tracking as Tracking,
     quantity: fromMicro(quantity),
     value,
     averageCost: quantity === 0n ? Money.zero(row.currency) : value.mulDiv(1_000_000n, quantity),
@@ -136,6 +160,7 @@ export function rowToMove(row: MoveRow, lines: readonly MoveLineRow[]): Move {
         value: Money.of(toBigIntValue(line.value_minor), row.currency),
         enteredUnit: toNullableString(line.entered_unit),
         enteredQuantity: toNullableString(line.entered_quantity),
+        lotId: toNullableString(line.lot_id),
       })),
     createdAt: iso(row.created_at),
   }
@@ -233,6 +258,94 @@ export class InventoryStore {
       .set({ quantity_micro: quantity, value_minor: value, updated_at: now })
       .where('item_id', '=', itemId)
       .execute()
+  }
+
+  async setTracking(itemId: string, tracking: string, now: string): Promise<void> {
+    await this.table('inventory_item')
+      .update()
+      .set({ tracking, updated_at: now })
+      .where('item_id', '=', itemId)
+      .execute()
+  }
+
+  // ---- lots ---------------------------------------------------------------
+
+  /**
+   * An item's lot balances at these locations, locked in `(location_id,
+   * lot_id)` order. Callers hold the item's row lock; a locking read also
+   * sees balances committed after this transaction's first read on MySQL.
+   */
+  async lockedLotBalances(
+    itemId: string,
+    locationIds: readonly string[],
+  ): Promise<LotBalanceRow[]> {
+    const query = this.table('inventory_lot_balance')
+      .select()
+      .where('item_id', '=', itemId)
+      .where('location_id', 'in', [...locationIds])
+      .orderBy('location_id', 'asc')
+      .orderBy('lot_id', 'asc')
+    return exclusiveLock(query, engineForKind(this.runtime.dialect)).execute()
+  }
+
+  /** Lots by id, with a locking read for the same reason as `lockedLotBalances`. */
+  async lotsByIds(ids: readonly string[]): Promise<LotRow[]> {
+    if (ids.length === 0) return []
+    const query = this.table('inventory_lot')
+      .select()
+      .where('id', 'in', [...ids])
+      .orderBy('id', 'asc')
+    return shareLock(query, engineForKind(this.runtime.dialect)).execute()
+  }
+
+  async lotByCode(itemId: string, code: string): Promise<LotRow | undefined> {
+    const query = this.table('inventory_lot')
+      .select()
+      .where('item_id', '=', itemId)
+      .where('code', '=', code)
+    return shareLock(query, engineForKind(this.runtime.dialect)).executeTakeFirst()
+  }
+
+  /** False when the code is already taken for the item. */
+  async insertLot(row: LotRow): Promise<boolean> {
+    return insertToleratingUnique(this.executor, this.runtime.dialect, async () => {
+      await this.table('inventory_lot').insert(row)
+    })
+  }
+
+  async setLotBalance(row: LotBalanceRow, exists: boolean): Promise<void> {
+    if (exists) {
+      await this.table('inventory_lot_balance')
+        .update()
+        .set({ quantity_micro: row.quantity_micro, value_minor: row.value_minor })
+        .where('item_id', '=', row.item_id)
+        .where('location_id', '=', row.location_id)
+        .where('lot_id', '=', row.lot_id)
+        .execute()
+      return
+    }
+    await this.table('inventory_lot_balance').insert(row)
+  }
+
+  async lotBalances(
+    filter: { itemId?: string; locationId?: string; lotId?: string } = {},
+  ): Promise<LotBalanceRow[]> {
+    let query = this.table('inventory_lot_balance')
+      .select()
+      .orderBy('item_id', 'asc')
+      .orderBy('location_id', 'asc')
+      .orderBy('lot_id', 'asc')
+    if (filter.itemId !== undefined) query = query.where('item_id', '=', filter.itemId)
+    if (filter.locationId !== undefined) query = query.where('location_id', '=', filter.locationId)
+    if (filter.lotId !== undefined) query = query.where('lot_id', '=', filter.lotId)
+    return query.execute()
+  }
+
+  async lots(ids?: readonly string[]): Promise<LotRow[]> {
+    if (ids !== undefined && ids.length === 0) return []
+    let query = this.table('inventory_lot').select().orderBy('id', 'asc')
+    if (ids !== undefined) query = query.where('id', 'in', [...ids])
+    return query.execute()
   }
 
   // ---- balances -----------------------------------------------------------

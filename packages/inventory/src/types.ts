@@ -2,6 +2,15 @@ import type { Money } from '@pimacore/core'
 
 export type MoveKind = 'receipt' | 'issue' | 'transfer' | 'count' | 'reversal'
 
+/**
+ * How an item's stock is identified: `none` keeps one pool, `lot` keeps
+ * batches by code, `lot_expiry` keeps batches by code with an expiry date.
+ */
+export type Tracking = 'none' | 'lot' | 'lot_expiry'
+
+/** Which lot an issue or transfer takes first: earliest expiry (`fefo`) or oldest receipt (`fifo`). */
+export type PickStrategy = 'fefo' | 'fifo'
+
 export interface Location {
   readonly id: string
   readonly code: string
@@ -18,6 +27,7 @@ export interface CreateLocationInput {
 /** A tracked item's totals across all locations. */
 export interface StockItem {
   readonly itemId: string
+  readonly tracking: Tracking
   /** Exact decimal string. */
   readonly quantity: string
   /** Value at moving-average cost. */
@@ -36,6 +46,8 @@ export interface StockLevel {
 export interface MoveLine {
   readonly itemId: string
   readonly locationId: string
+  /** The lot the line took stock from or put it into; null for items without lots. */
+  readonly lotId: string | null
   /** Signed: positive into the location, negative out of it. */
   readonly quantity: string
   /** Signed value the line added to or took from stock. */
@@ -68,12 +80,28 @@ export interface Move {
   readonly createdAt: string
 }
 
-/** A quantity of an item, in `unit` when given, otherwise in the item's base unit. */
+/** One lot taken by an issue or transfer, with its quantity in the line's unit. */
+export interface LotQuantity {
+  readonly lotId: string
+  readonly quantity: string
+}
+
+/**
+ * A quantity of an item, in `unit` when given, otherwise in the item's base unit.
+ * For an item with lots, name the lots with `lots`, or let the stock be picked.
+ */
 export interface QuantityLine {
   readonly itemId: string
-  readonly quantity: string
+  /** Required unless `lots` is given; when both are, it must equal their sum. */
+  readonly quantity?: string
   /** One of the item's catalog units, or its base unit. Converted exactly to the base unit. */
   readonly unit?: string
+  /** Take exactly these lots. Needs `allowExpired` for any lot past its expiry. */
+  readonly lots?: readonly LotQuantity[]
+  /** Pick the lots by this rule. Defaults to `fefo` for `lot_expiry` items and `fifo` for `lot` items. Expired lots are never picked. */
+  readonly pick?: PickStrategy
+  /** Lets `lots` include an expired lot. The move is audited with the lots taken. */
+  readonly allowExpired?: boolean
 }
 
 interface MoveInputBase {
@@ -94,6 +122,10 @@ export interface ReceiveInput extends MoveInputBase {
     readonly unit?: string
     /** Per `unit` when given, otherwise per base unit. */
     readonly unitCost: Money
+    /** The lot code, required for an item with lots. Receiving into an existing code adds to that lot. */
+    readonly lot?: string
+    /** The lot's last day of use, required for a `lot_expiry` item. */
+    readonly expiresOn?: string
   }[]
   /** The account credited for the stock's value. Defaults to the `inventory.purchases_account_id` setting. */
   readonly creditAccountId?: string
@@ -125,6 +157,10 @@ export interface CountInput extends MoveInputBase {
      * Always per base unit, whatever `unit` is.
      */
     readonly unitCost?: Money
+    /** The lot being counted, required for an item with lots. A lot not yet on the books is created. */
+    readonly lot?: string
+    /** The lot's last day of use, required for a `lot_expiry` item. */
+    readonly expiresOn?: string
   }[]
 }
 
@@ -140,6 +176,36 @@ export interface ListMovesFilter {
 export interface StockLevelsFilter {
   readonly itemId?: string
   readonly locationId?: string
+}
+
+export interface SetTrackingInput {
+  readonly itemId: string
+  readonly tracking: Tracking
+}
+
+export interface StockByLotFilter {
+  readonly itemId?: string
+  readonly locationId?: string
+  readonly lotId?: string
+  /** Include lots with nothing left. Default false. */
+  readonly includeEmpty?: boolean
+}
+
+/** One lot's quantity at one location. */
+export interface LotStock {
+  readonly itemId: string
+  readonly lotId: string
+  readonly code: string
+  /** The lot's last day of use; null for an item without expiry. */
+  readonly expiresOn: string | null
+  readonly receivedOn: string
+  readonly locationId: string
+  /** Exact decimal string. */
+  readonly quantity: string
+  /** The lot's share of the item's value. */
+  readonly value: Money
+  /** True when `expiresOn` is before today. */
+  readonly expired: boolean
 }
 
 export interface InventoryAccountsConfig {
@@ -173,6 +239,7 @@ export interface InventoryIssue {
     | 'location_mismatch'
     | 'value_mismatch'
     | 'value_without_stock'
+    | 'lot_mismatch'
     | 'ledger_mismatch'
   readonly entityId: string
   readonly message: string

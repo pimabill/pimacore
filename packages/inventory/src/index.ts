@@ -5,7 +5,15 @@
  *
  * @module @pimacore/inventory
  */
-export { INSUFFICIENT_STOCK } from './engine'
+export {
+  EXPIRY_REQUIRED,
+  INSUFFICIENT_STOCK,
+  LOT_EXPIRED,
+  LOT_EXPIRY_MISMATCH,
+  LOT_REQUIRED,
+  LOT_UNKNOWN,
+  TRACKING_LOCKED,
+} from './engine'
 export * from './operations'
 export { QUANTITY_SCALE } from './quantity'
 export * from './schema'

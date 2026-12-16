@@ -11,11 +11,31 @@ import {
 import { ledgerApi } from '@pimacore/ledger'
 import { toBigIntValue } from '@pimacore/storage'
 import { fromMicro } from './quantity'
-import { InventoryStore, type ItemRow, type MoveLineRow, type MoveRow, rowToMove } from './store'
-import type { Move, MoveKind } from './types'
+import {
+  InventoryStore,
+  type ItemRow,
+  type LotRow,
+  type MoveLineRow,
+  type MoveRow,
+  rowToMove,
+} from './store'
+import type { Move, MoveKind, PickStrategy } from './types'
 
 /** The code for a movement that would take more stock out of a location than it holds. */
 export const INSUFFICIENT_STOCK = 'INSUFFICIENT_STOCK'
+
+/** Changing how an item is tracked while it has stock would leave that stock without lots, or lots without stock. */
+export const TRACKING_LOCKED = 'TRACKING_LOCKED'
+/** An item with lots was moved without saying which lot. */
+export const LOT_REQUIRED = 'LOT_REQUIRED'
+/** A lot id that does not exist for the item. */
+export const LOT_UNKNOWN = 'LOT_UNKNOWN'
+/** An expired lot was named without `allowExpired`. */
+export const LOT_EXPIRED = 'LOT_EXPIRED'
+/** A `lot_expiry` item was received or counted without an expiry date. */
+export const EXPIRY_REQUIRED = 'EXPIRY_REQUIRED'
+/** A receipt gave an existing lot code another expiry date. */
+export const LOT_EXPIRY_MISMATCH = 'LOT_EXPIRY_MISMATCH'
 
 /** What the user typed for a line given in one of the item's units. */
 export interface Entered {
@@ -23,6 +43,23 @@ export interface Entered {
   /** Unsigned, as typed. */
   readonly quantity: string
 }
+
+/** A lot, by id, or by the code stamped on it, which is created when the item has no such lot yet. */
+export type LotRef =
+  | { readonly id: string }
+  | { readonly code: string; readonly expiresOn: string | null }
+
+/** Which lots an `out` or `shift` takes. */
+export type LotPicking =
+  | { readonly strategy: PickStrategy | null }
+  | {
+      readonly lots: readonly {
+        readonly lotId: string
+        readonly quantity: bigint
+        readonly entered?: Entered
+      }[]
+      readonly allowExpired: boolean
+    }
 
 /**
  * What a move does to one item at one location. `in` adds stock at a known
@@ -38,6 +75,7 @@ export type Intent =
       readonly quantity: bigint
       readonly value: bigint
       readonly entered?: Entered
+      readonly lot?: LotRef
     }
   | {
       readonly op: 'out'
@@ -45,6 +83,7 @@ export type Intent =
       readonly locationId: string
       readonly quantity: bigint
       readonly entered?: Entered
+      readonly pick?: LotPicking
     }
   | {
       readonly op: 'set'
@@ -54,6 +93,7 @@ export type Intent =
       readonly unitCost: Money | null
       /** The count as typed; the line holds the variance. */
       readonly entered?: Entered
+      readonly lot?: LotRef
     }
   | {
       readonly op: 'shift'
@@ -62,6 +102,7 @@ export type Intent =
       readonly toLocationId: string
       readonly quantity: bigint
       readonly entered?: Entered
+      readonly pick?: LotPicking
     }
 
 export interface MoveSpec {
@@ -121,6 +162,177 @@ function averageValue(state: ItemState, quantity: bigint): bigint {
   if (quantity === state.quantity) return state.value
   // Half-up on non-negative operands.
   return (state.value * quantity * 2n + state.quantity) / (state.quantity * 2n)
+}
+
+interface LotState {
+  readonly itemId: string
+  readonly lotId: string
+  readonly locationId: string
+  quantity: bigint
+  value: bigint
+  exists: boolean
+  dirty: boolean
+}
+
+/** Part of an issue or transfer taken from one lot. */
+interface LotPick {
+  readonly lot: LotRow
+  readonly quantity: bigint
+  readonly entered: Entered | undefined
+}
+
+/** A lot is expired once its last day of use is before the date of the move. */
+function expiredOn(lot: LotRow, date: string): boolean {
+  return lot.expires_on !== null && lot.expires_on < date
+}
+
+/** First to expire first, undated lots last, then oldest receipt, then the order lots were created in. */
+function compareLots(strategy: PickStrategy, a: LotRow, b: LotRow): number {
+  if (strategy === 'fefo' && a.expires_on !== b.expires_on) {
+    if (a.expires_on === null) return 1
+    if (b.expires_on === null) return -1
+    return a.expires_on < b.expires_on ? -1 : 1
+  }
+  if (a.received_on !== b.received_on) return a.received_on < b.received_on ? -1 : 1
+  if (a.id === b.id) return 0
+  return a.id < b.id ? -1 : 1
+}
+
+/** `total` shared out in proportion to `parts`, rounded down, the last part taking the remainder. Nothing is lost. */
+function allocate(total: bigint, parts: readonly bigint[]): bigint[] {
+  const whole = parts.reduce((sum, part) => sum + part, 0n)
+  const shares: bigint[] = []
+  let assigned = 0n
+  for (const [index, part] of parts.entries()) {
+    const share = index === parts.length - 1 ? total - assigned : (total * part) / whole
+    shares.push(share)
+    assigned += share
+  }
+  return shares
+}
+
+/** `quantity / total` of `value`, half away from zero; all of it when the whole quantity goes. */
+function proRata(value: bigint, quantity: bigint, total: bigint): bigint {
+  if (quantity === total) return value
+  const magnitude = value < 0n ? -value : value
+  const share = (magnitude * quantity * 2n + total) / (total * 2n)
+  return value < 0n ? -share : share
+}
+
+function intentLocations(intent: Intent): string[] {
+  return intent.op === 'shift' ? [intent.fromLocationId, intent.toLocationId] : [intent.locationId]
+}
+
+function intentLotIds(intent: Intent): string[] {
+  if ((intent.op === 'in' || intent.op === 'set') && intent.lot !== undefined) {
+    return 'id' in intent.lot ? [intent.lot.id] : []
+  }
+  if ((intent.op === 'out' || intent.op === 'shift') && intent.pick !== undefined) {
+    return 'lots' in intent.pick ? intent.pick.lots.map((entry) => entry.lotId) : []
+  }
+  return []
+}
+
+/** An item without lots has none to name. */
+function assertNoLots(intent: Intent): void {
+  const named =
+    intent.op === 'in' || intent.op === 'set' ? intent.lot !== undefined : intent.pick !== undefined
+  if (named) {
+    throw invalidInput(
+      `Item ${intent.itemId} is not tracked by lot, so a move cannot name a lot.`,
+      { itemId: intent.itemId },
+      'Set the item to lot or lot_expiry tracking with inventory.item.set_tracking while it has no stock, or leave the lot out.',
+    )
+  }
+}
+
+/** A receipt or count of an item with lots says which lot, and for `lot_expiry` when it expires. */
+function assertLotsGiven(tracking: string, intent: Intent): void {
+  if (intent.op !== 'in' && intent.op !== 'set') return
+  if (intent.lot === undefined) {
+    throw new ErpError({
+      code: LOT_REQUIRED,
+      message: `Item ${intent.itemId} is tracked by lot, so ${intent.op === 'in' ? 'stock put into it' : 'a count of it'} needs a lot.`,
+      fix: 'Give the lot code on the line (and expiresOn for an item tracked with expiry).',
+      details: { itemId: intent.itemId },
+    })
+  }
+  if ('id' in intent.lot) return
+  if (tracking === 'lot_expiry' && intent.lot.expiresOn === null) {
+    throw new ErpError({
+      code: EXPIRY_REQUIRED,
+      message: `Item ${intent.itemId} is tracked with expiry, so lot ${intent.lot.code} needs an expiry date.`,
+      fix: 'Give expiresOn, the lot’s last day of use, on the line.',
+      details: { itemId: intent.itemId, code: intent.lot.code },
+    })
+  }
+  if (tracking === 'lot' && intent.lot.expiresOn !== null) {
+    throw invalidInput(
+      `Item ${intent.itemId} is tracked by lot without expiry, so lot ${intent.lot.code} cannot have an expiry date.`,
+      { itemId: intent.itemId },
+      'Leave expiresOn out, or set the item to lot_expiry tracking with inventory.item.set_tracking while it has no stock.',
+    )
+  }
+}
+
+function lotUnknown(itemId: string, lotId: string): ErpError {
+  return new ErpError({
+    code: LOT_UNKNOWN,
+    message: `Lot ${lotId} is not a lot of item ${itemId}.`,
+    fix: 'List the item’s lots with inventory.stock.by_lot and use one of those ids.',
+    details: { itemId, lotId },
+  })
+}
+
+function lotExpired(lot: LotRow, date: string): ErpError {
+  return new ErpError({
+    code: LOT_EXPIRED,
+    message: `Lot ${lot.code} of item ${lot.item_id} expired on ${lot.expires_on ?? ''}, before ${date}.`,
+    fix: 'Take stock from a lot that is in date, or pass allowExpired: true to take this lot knowingly; the move is audited.',
+    details: { itemId: lot.item_id, lotId: lot.id, expiresOn: lot.expires_on },
+  })
+}
+
+function insufficientLot(
+  itemId: string,
+  locationId: string,
+  lot: LotRow,
+  wanted: bigint,
+  available: bigint,
+): ErpError {
+  return new ErpError({
+    code: INSUFFICIENT_STOCK,
+    message: `Lot ${lot.code} of item ${itemId} holds ${fromMicro(available)} at location ${locationId}; ${fromMicro(wanted)} is needed.`,
+    fix: 'Take a smaller quantity from this lot, name other lots too, or let the stock be picked.',
+    details: {
+      itemId,
+      locationId,
+      lotId: lot.id,
+      wanted: fromMicro(wanted),
+      available: fromMicro(available),
+    },
+  })
+}
+
+function insufficientInDate(
+  itemId: string,
+  locationId: string,
+  wanted: bigint,
+  inDate: bigint,
+  expired: bigint,
+): ErpError {
+  return new ErpError({
+    code: INSUFFICIENT_STOCK,
+    message: `Location ${locationId} holds ${fromMicro(inDate)} of item ${itemId} that is in date${expired > 0n ? ` and ${fromMicro(expired)} that has expired` : ''}; ${fromMicro(wanted)} is needed. Expired lots are never picked automatically.`,
+    fix: 'Receive or transfer stock first, move a smaller quantity, or name an expired lot with allowExpired: true to take it knowingly.',
+    details: {
+      itemId,
+      locationId,
+      wanted: fromMicro(wanted),
+      available: fromMicro(inDate),
+      expired: fromMicro(expired),
+    },
+  })
 }
 
 /**
@@ -198,6 +410,106 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     return state
   }
 
+  // Lots: every balance of a tracked item at the locations the move touches is read under lock,
+  // after the item's own lock and in (location_id, lot_id) order, before any is changed.
+  const lotsById = new Map<string, LotRow>()
+  const lotsByCode = new Map<string, LotRow>()
+  const newLots: LotRow[] = []
+  const lotStates = new Map<string, LotState>()
+  const expiredTaken = new Set<string>()
+  const registerLot = (lot: LotRow) => {
+    lotsById.set(lot.id, lot)
+    lotsByCode.set(`${lot.item_id}\u0000${lot.code}`, lot)
+  }
+  const lotOf = (itemId: string, lotId: string): LotRow => {
+    const lot = lotsById.get(lotId)
+    if (lot === undefined || lot.item_id !== itemId) throw lotUnknown(itemId, lotId)
+    return lot
+  }
+  const lotStateOf = (lot: LotRow, locationId: string): LotState => {
+    const key = `${lot.id}\u0000${locationId}`
+    let state = lotStates.get(key)
+    if (state === undefined) {
+      state = {
+        itemId: lot.item_id,
+        lotId: lot.id,
+        locationId,
+        quantity: 0n,
+        value: 0n,
+        exists: false,
+        dirty: false,
+      }
+      lotStates.set(key, state)
+    }
+    return state
+  }
+
+  for (const [itemId, state] of items) {
+    const own = spec.intents.filter((intent) => intent.itemId === itemId)
+    if (state.row.tracking === 'none') {
+      for (const intent of own) assertNoLots(intent)
+      continue
+    }
+    const locations = new Set<string>()
+    const ids = new Set<string>()
+    for (const intent of own) {
+      assertLotsGiven(state.row.tracking, intent)
+      for (const locationId of intentLocations(intent)) locations.add(locationId)
+      for (const lotId of intentLotIds(intent)) ids.add(lotId)
+    }
+    for (const row of await store.lockedLotBalances(itemId, [...locations].sort())) {
+      lotStates.set(`${row.lot_id}\u0000${row.location_id}`, {
+        itemId,
+        lotId: row.lot_id,
+        locationId: row.location_id,
+        quantity: toBigIntValue(row.quantity_micro),
+        value: toBigIntValue(row.value_minor),
+        exists: true,
+        dirty: false,
+      })
+      ids.add(row.lot_id)
+    }
+    for (const lot of await store.lotsByIds([...ids])) registerLot(lot)
+    for (const intent of own) {
+      for (const lotId of intentLotIds(intent)) lotOf(itemId, lotId)
+    }
+  }
+
+  /** The item's lot for a reference, or undefined when the code is new. */
+  const findLot = async (itemId: string, ref: LotRef): Promise<LotRow | undefined> => {
+    if ('id' in ref) return lotOf(itemId, ref.id)
+    const key = `${itemId}\u0000${ref.code}`
+    let lot = lotsByCode.get(key)
+    if (lot === undefined) {
+      lot = await store.lotByCode(itemId, ref.code)
+      if (lot !== undefined) registerLot(lot)
+    }
+    if (lot !== undefined && ref.expiresOn !== null && lot.expires_on !== ref.expiresOn) {
+      throw new ErpError({
+        code: LOT_EXPIRY_MISMATCH,
+        message: `Lot ${ref.code} of item ${itemId} expires on ${lot.expires_on ?? 'no date'}, not ${ref.expiresOn}.`,
+        fix: 'Use the expiry date the lot was first received with, or receive this stock under a new lot code.',
+        details: { itemId, code: ref.code, expiresOn: lot.expires_on, given: ref.expiresOn },
+      })
+    }
+    return lot
+  }
+  const createLot = (itemId: string, ref: LotRef): LotRow => {
+    if ('id' in ref) throw lotUnknown(itemId, ref.id)
+    const lot: LotRow = {
+      tenant_id: store.tenantId,
+      id: newId(cx.runtime.clock.now().getTime()),
+      item_id: itemId,
+      code: ref.code,
+      expires_on: ref.expiresOn,
+      received_on: spec.occurredOn,
+      created_at: cx.runtime.clock.now().toISOString(),
+    }
+    newLots.push(lot)
+    registerLot(lot)
+    return lot
+  }
+
   const moveId = newId(cx.runtime.clock.now().getTime())
   const lines: Omit<MoveLineRow, 'id' | 'position'>[] = []
   // The typed quantity keeps the sign of the line, except for a count, which records what was counted.
@@ -214,6 +526,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     quantity: bigint,
     value: bigint,
     entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'> = typed(undefined, false),
+    lotId: string | null = null,
   ) => {
     lines.push({
       ...entered,
@@ -223,6 +536,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       location_id: locationId,
       quantity_micro: quantity,
       value_minor: value,
+      lot_id: lotId,
     })
   }
   const take = async (
@@ -248,19 +562,143 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     quantity: bigint,
     value: bigint,
     entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'>,
+    lot?: LotRow,
   ) => {
     const balance = await balanceOf(itemId, locationId)
     balance.quantity += quantity
     state.quantity += quantity
     state.value += value
-    line(itemId, locationId, quantity, value, entered)
+    if (lot !== undefined) {
+      const lotState = lotStateOf(lot, locationId)
+      lotState.quantity += quantity
+      lotState.value += value
+      lotState.dirty = true
+    }
+    line(itemId, locationId, quantity, value, entered, lot?.id ?? null)
+  }
+  /** Which lots, and how much of each, an issue or transfer of `quantity` takes from a location. */
+  const pickLots = (
+    state: ItemState,
+    itemId: string,
+    locationId: string,
+    quantity: bigint,
+    pick: LotPicking | undefined,
+    entered: Entered | undefined,
+  ): LotPick[] => {
+    if (pick !== undefined && 'lots' in pick) {
+      return pick.lots.map((entry) => {
+        const lot = lotOf(itemId, entry.lotId)
+        if (expiredOn(lot, spec.occurredOn)) {
+          if (!pick.allowExpired) throw lotExpired(lot, spec.occurredOn)
+          expiredTaken.add(lot.id)
+        }
+        return { lot, quantity: entry.quantity, entered: entry.entered }
+      })
+    }
+    const strategy: PickStrategy =
+      pick?.strategy ?? (state.row.tracking === 'lot_expiry' ? 'fefo' : 'fifo')
+    const here = [...lotStates.values()].filter(
+      (lotState) =>
+        lotState.itemId === itemId && lotState.locationId === locationId && lotState.quantity > 0n,
+    )
+    const fresh = here
+      .filter((lotState) => !expiredOn(lotOf(itemId, lotState.lotId), spec.occurredOn))
+      .sort((a, b) => compareLots(strategy, lotOf(itemId, a.lotId), lotOf(itemId, b.lotId)))
+    const available = fresh.reduce((sum, lotState) => sum + lotState.quantity, 0n)
+    if (available < quantity) {
+      const held = here.reduce((sum, lotState) => sum + lotState.quantity, 0n)
+      throw insufficientInDate(itemId, locationId, quantity, available, held - available)
+    }
+    const picks: LotPick[] = []
+    let remaining = quantity
+    for (const lotState of fresh) {
+      if (remaining === 0n) break
+      let taken = remaining
+      if (lotState.quantity < remaining) taken = lotState.quantity
+      picks.push({
+        lot: lotOf(itemId, lotState.lotId),
+        quantity: taken,
+        entered: picks.length === 0 ? entered : undefined,
+      })
+      remaining -= taken
+    }
+    return picks
+  }
+  /** Take from specific lots at a location; the item's value leaves at its moving-average cost, shared out by quantity. */
+  const takeFromLots = async (
+    state: ItemState,
+    itemId: string,
+    locationId: string,
+    picks: readonly LotPick[],
+    negativeEntered: boolean,
+  ) => {
+    const total = picks.reduce((sum, entry) => sum + entry.quantity, 0n)
+    const balance = await balanceOf(itemId, locationId)
+    if (total > balance.quantity) throw insufficient(itemId, locationId, total, balance.quantity)
+    for (const entry of picks) {
+      const held = lotStateOf(entry.lot, locationId).quantity
+      if (entry.quantity > held) {
+        throw insufficientLot(itemId, locationId, entry.lot, entry.quantity, held)
+      }
+    }
+    const value = averageValue(state, total)
+    const shares = allocate(
+      value,
+      picks.map((entry) => entry.quantity),
+    )
+    balance.quantity -= total
+    state.quantity -= total
+    state.value -= value
+    for (const [index, entry] of picks.entries()) {
+      const share = shares[index] ?? 0n
+      const lotState = lotStateOf(entry.lot, locationId)
+      lotState.quantity -= entry.quantity
+      lotState.value -= share
+      lotState.dirty = true
+      line(
+        itemId,
+        locationId,
+        -entry.quantity,
+        -share,
+        typed(entry.entered, negativeEntered),
+        entry.lot.id,
+      )
+    }
+  }
+  /** The value of stock found at a count: the item's average cost, or the line's cost when it has none. */
+  const foundValue = (
+    state: ItemState,
+    intent: Extract<Intent, { op: 'set' }>,
+    variance: bigint,
+  ): bigint => {
+    if (state.quantity > 0n) {
+      return (state.value * variance * 2n + state.quantity) / (state.quantity * 2n)
+    }
+    if (intent.unitCost === null) {
+      throw invalidInput(
+        `The count finds ${fromMicro(variance)} of item ${intent.itemId}, which has no stock and so no average cost.`,
+        { itemId: intent.itemId },
+        'Give a unitCost on the count line for stock found where the books show none.',
+      )
+    }
+    if (intent.unitCost.currency !== state.row.currency) {
+      throw invalidInput(
+        `Item ${intent.itemId} is kept in ${state.row.currency}; the unit cost is in ${intent.unitCost.currency}.`,
+      )
+    }
+    return intent.unitCost.timesDecimal(fromMicro(variance), 'half-up').amount
   }
 
   for (const intent of spec.intents) {
     const state = items.get(intent.itemId)
     if (state === undefined) throw notTracked(intent.itemId)
+    const withLots = state.row.tracking !== 'none'
     switch (intent.op) {
-      case 'in':
+      case 'in': {
+        const lot =
+          intent.lot === undefined
+            ? undefined
+            : ((await findLot(intent.itemId, intent.lot)) ?? createLot(intent.itemId, intent.lot))
         await put(
           state,
           intent.itemId,
@@ -268,9 +706,28 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
           intent.quantity,
           intent.value,
           typed(intent.entered, false),
+          lot,
         )
         break
+      }
       case 'out':
+        if (withLots) {
+          await takeFromLots(
+            state,
+            intent.itemId,
+            intent.locationId,
+            pickLots(
+              state,
+              intent.itemId,
+              intent.locationId,
+              intent.quantity,
+              intent.pick,
+              intent.entered,
+            ),
+            true,
+          )
+          break
+        }
         await take(
           state,
           intent.itemId,
@@ -287,52 +744,110 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         const to = await balanceOf(intent.itemId, intent.toLocationId)
         from.quantity -= intent.quantity
         to.quantity += intent.quantity
-        line(
+        if (!withLots) {
+          line(
+            intent.itemId,
+            intent.fromLocationId,
+            -intent.quantity,
+            0n,
+            typed(intent.entered, true),
+          )
+          line(
+            intent.itemId,
+            intent.toLocationId,
+            intent.quantity,
+            0n,
+            typed(intent.entered, false),
+          )
+          break
+        }
+        for (const entry of pickLots(
+          state,
           intent.itemId,
           intent.fromLocationId,
-          -intent.quantity,
-          0n,
-          typed(intent.entered, true),
-        )
-        line(intent.itemId, intent.toLocationId, intent.quantity, 0n, typed(intent.entered, false))
+          intent.quantity,
+          intent.pick,
+          intent.entered,
+        )) {
+          const source = lotStateOf(entry.lot, intent.fromLocationId)
+          if (entry.quantity > source.quantity) {
+            throw insufficientLot(
+              intent.itemId,
+              intent.fromLocationId,
+              entry.lot,
+              entry.quantity,
+              source.quantity,
+            )
+          }
+          // The lot's value travels with it, in proportion to the quantity moved.
+          const carried = proRata(source.value, entry.quantity, source.quantity)
+          const target = lotStateOf(entry.lot, intent.toLocationId)
+          source.quantity -= entry.quantity
+          source.value -= carried
+          source.dirty = true
+          target.quantity += entry.quantity
+          target.value += carried
+          target.dirty = true
+          line(
+            intent.itemId,
+            intent.fromLocationId,
+            -entry.quantity,
+            0n,
+            typed(entry.entered, true),
+            entry.lot.id,
+          )
+          line(
+            intent.itemId,
+            intent.toLocationId,
+            entry.quantity,
+            0n,
+            typed(entry.entered, false),
+            entry.lot.id,
+          )
+        }
         break
       }
       case 'set': {
         const balance = await balanceOf(intent.itemId, intent.locationId)
-        const variance = intent.counted - balance.quantity
+        const lot =
+          withLots && intent.lot !== undefined
+            ? await findLot(intent.itemId, intent.lot)
+            : undefined
+        const current = withLots
+          ? lot === undefined
+            ? 0n
+            : lotStateOf(lot, intent.locationId).quantity
+          : balance.quantity
+        const variance = intent.counted - current
         if (variance < 0n) {
-          await take(
-            state,
-            intent.itemId,
-            intent.locationId,
-            -variance,
-            typed(intent.entered, false),
-          )
-        } else if (variance > 0n) {
-          let value: bigint
-          if (state.quantity > 0n) {
-            value = (state.value * variance * 2n + state.quantity) / (state.quantity * 2n)
-          } else if (intent.unitCost !== null) {
-            if (intent.unitCost.currency !== state.row.currency) {
-              throw invalidInput(
-                `Item ${intent.itemId} is kept in ${state.row.currency}; the unit cost is in ${intent.unitCost.currency}.`,
-              )
-            }
-            value = intent.unitCost.timesDecimal(fromMicro(variance), 'half-up').amount
+          if (lot === undefined) {
+            await take(
+              state,
+              intent.itemId,
+              intent.locationId,
+              -variance,
+              typed(intent.entered, false),
+            )
           } else {
-            throw invalidInput(
-              `The count finds ${fromMicro(variance)} of item ${intent.itemId}, which has no stock and so no average cost.`,
-              { itemId: intent.itemId },
-              'Give a unitCost on the count line for stock found where the books show none.',
+            await takeFromLots(
+              state,
+              intent.itemId,
+              intent.locationId,
+              [{ lot, quantity: -variance, entered: intent.entered }],
+              false,
             )
           }
+        } else if (variance > 0n) {
+          const found =
+            lot ?? (intent.lot === undefined ? undefined : createLot(intent.itemId, intent.lot))
           await put(
             state,
             intent.itemId,
             intent.locationId,
             variance,
-            value,
+            foundValue(state, intent, variance),
             typed(intent.entered, false),
+            found,
           )
         }
         break
@@ -378,9 +893,41 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     position: BigInt(index),
   }))
   await store.insertLines(lineRows)
+  for (const lot of newLots) {
+    if (!(await store.insertLot(lot))) {
+      throw new ErpError({
+        code: knownErrorCodes.RETRYABLE_CONFLICT,
+        message: `A concurrent stock move created lot ${lot.code} of item ${lot.item_id}.`,
+        fix: 'Retry the whole transaction; the retry finds the lot and adds to it.',
+        retryable: true,
+        details: { itemId: lot.item_id, code: lot.code },
+      })
+    }
+  }
   for (const [key, balance] of balances) {
     const [itemId = '', locationId = ''] = key.split('\u0000')
     await store.setBalance(itemId, locationId, balance.quantity, balance.exists)
+  }
+  const touched = [...lotStates.values()]
+    .filter((lotState) => lotState.dirty)
+    .sort(
+      (a, b) =>
+        (a.itemId === b.itemId ? 0 : a.itemId < b.itemId ? -1 : 1) ||
+        (a.locationId === b.locationId ? 0 : a.locationId < b.locationId ? -1 : 1) ||
+        (a.lotId === b.lotId ? 0 : a.lotId < b.lotId ? -1 : 1),
+    )
+  for (const lotState of touched) {
+    await store.setLotBalance(
+      {
+        tenant_id: store.tenantId,
+        item_id: lotState.itemId,
+        location_id: lotState.locationId,
+        lot_id: lotState.lotId,
+        quantity_micro: lotState.quantity,
+        value_minor: lotState.value,
+      },
+      lotState.exists,
+    )
   }
   for (const [itemId, state] of items) {
     if (state.quantity === 0n && state.value !== 0n) {
@@ -422,6 +969,9 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       location_id: { from: null, to: spec.locationId },
       occurred_on: { from: null, to: spec.occurredOn },
       lines: { from: null, to: lineRows.length },
+      ...(expiredTaken.size === 0
+        ? {}
+        : { expired_lots_taken: { from: null, to: [...expiredTaken].sort().join(',') } }),
       value_minor: { from: null, to: net.toString() },
       journal_id: { from: null, to: journalId },
       ...(spec.source === null
@@ -470,6 +1020,7 @@ export function reversalIntents(move: MoveRow, lines: readonly MoveLineRow[]): I
           fromLocationId: entry.location_id,
           toLocationId: move.location_id,
           quantity,
+          ...(entry.lot_id === null ? {} : { pick: exactLot(entry.lot_id, quantity) }),
         })
       }
     }
@@ -478,13 +1029,25 @@ export function reversalIntents(move: MoveRow, lines: readonly MoveLineRow[]): I
   return ordered.map((entry): Intent => {
     const quantity = toBigIntValue(entry.quantity_micro)
     return quantity > 0n
-      ? { op: 'out', itemId: entry.item_id, locationId: entry.location_id, quantity }
+      ? {
+          op: 'out',
+          itemId: entry.item_id,
+          locationId: entry.location_id,
+          quantity,
+          ...(entry.lot_id === null ? {} : { pick: exactLot(entry.lot_id, quantity) }),
+        }
       : {
           op: 'in',
           itemId: entry.item_id,
           locationId: entry.location_id,
           quantity: -quantity,
           value: -toBigIntValue(entry.value_minor),
+          ...(entry.lot_id === null ? {} : { lot: { id: entry.lot_id } }),
         }
   })
+}
+
+/** A reversal takes back the lot the move used, even one that has since expired. */
+function exactLot(lotId: string, quantity: bigint): LotPicking {
+  return { lots: [{ lotId, quantity }], allowExpired: true }
 }

@@ -123,6 +123,29 @@ export const taxCodeTable: TableDef = table('tax_code', (t) => {
   t.check(sql`${sql.id('rate_bps')} >= 0`)
 })
 
+export const documentFiscalTable: TableDef = table('document_fiscal', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('document_id').notNull())
+  // Whoever signs the document, as the host names it.
+  t.column(col.text('authority').notNull())
+  t.column(col.text('status').notNull())
+  t.column(col.text('fiscal_number'))
+  t.column(col.text('verification_code'))
+  t.column(col.longtext('qr_payload'))
+  t.column(col.text('device_id'))
+  // ISO 8601 text, so the instant reads back exactly on every engine and server time zone.
+  t.column(col.text('signed_at'))
+  t.column(col.text('error_code'))
+  t.column(col.text('error_message'))
+  t.column(col.text('updated_at').notNull())
+  t.primaryKey('tenant_id', 'document_id', 'authority')
+  t.check(sql`${sql.id('status')} in ('pending', 'signed', 'failed')`)
+  t.foreignKey(['tenant_id', 'document_id'], 'document', ['tenant_id', 'id'])
+})
+
+/** Tables added after the first release, each its own migration steps. */
+export const documentsFiscalTables: readonly TableDef[] = [documentFiscalTable]
+
 export const documentsTables: readonly TableDef[] = [
   documentTable,
   documentLineTable,

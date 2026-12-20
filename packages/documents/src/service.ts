@@ -27,12 +27,13 @@ import {
   listTaxCodes,
   paidAmounts,
   postDocument,
+  recordFiscalResult,
   submitDocument,
   updateDocument,
   verifyDocuments,
   voidDocument,
 } from './operations'
-import { documentsAddedColumns, documentsTables } from './schema'
+import { documentsAddedColumns, documentsFiscalTables, documentsTables } from './schema'
 import type {
   AgingInput,
   AgingReport,
@@ -46,6 +47,7 @@ import type {
   ListDocumentsFilter,
   PostableDocumentType,
   PostingRuleSet,
+  RecordFiscalResultInput,
   TaxCode,
   UpdateDraftInput,
 } from './types'
@@ -69,6 +71,11 @@ export interface DocumentService {
     reason: string,
     reversalDate?: string,
   ): Promise<DocumentSummary>
+  /**
+   * Record what a fiscal authority answered for a posted document: pending,
+   * signed or failed. One record per document and authority; signed is final.
+   */
+  recordFiscalResult(ctx: Ctx, input: RecordFiscalResultInput): Promise<DocumentSummary>
   get(ctx: Ctx, documentId: string): Promise<DocumentSummary>
   list(ctx: Ctx, filter?: ListDocumentsFilter): Promise<DocumentSummary[]>
   createTaxCode(ctx: Ctx, input: CreateTaxCodeInput): Promise<TaxCode>
@@ -115,6 +122,7 @@ export function createDocumentsService(runtime: ModuleRuntime): DocumentService 
     post: (ctx, documentId) => runtime.run(postDocument, ctx, { documentId }),
     void: (ctx, documentId, reason, reversalDate) =>
       runtime.run(voidDocument, ctx, { documentId, reason, reversalDate }),
+    recordFiscalResult: (ctx, input) => runtime.run(recordFiscalResult, ctx, input),
     get: (ctx, documentId) => runtime.run(getDocument, ctx, { documentId }),
     list: (ctx, filter = {}) => runtime.run(listDocuments, ctx, filter),
     createTaxCode: (ctx, input) => runtime.run(createTaxCode, ctx, input),
@@ -133,10 +141,14 @@ export function documents(): ModuleManifest<{
     id: 'documents',
     version: '0.1.0',
     deps: { ledger: ledgerApi, parties: partiesApi, approvals: approvalsApi },
-    tables: documentsTables.map((def) => ({ name: def.name, tenantScoped: def.tenantScoped })),
+    tables: [...documentsTables, ...documentsFiscalTables].map((def) => ({
+      name: def.name,
+      tenantScoped: def.tenantScoped,
+    })),
     migrations: [
       ...documentsTables.flatMap((def) => tableMigrations(def)),
       ...documentsAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+      ...documentsFiscalTables.flatMap((def) => tableMigrations(def)),
     ],
     services: { documents: createDocumentsService },
     provides: [
@@ -168,6 +180,7 @@ export function documents(): ModuleManifest<{
       'documents.approve',
       'documents.post',
       'documents.void',
+      'documents.fiscal',
     ],
   })
 }

@@ -438,6 +438,17 @@
           "sqlite.full": "dddbc88667cc46e3ef6df6b3d83ea38f75b57545b336ffb01baadd5c707e52cc",
           "sqlite.guardless": "dddbc88667cc46e3ef6df6b3d83ea38f75b57545b336ffb01baadd5c707e52cc"
         }
+      },
+      {
+        "id": "document_fiscal.create",
+        "checksums": {
+          "postgres.full": "59494d7c5ccd7f9fc62eded5422285d9f0b3f6937c8f6c0a87ecc440b5f20b69",
+          "postgres.guardless": "27c79ca0474e5fa3bf245c3fc54f9334d8e9d57916b40aed5d786db111ca8413",
+          "mysql.full": "90c339652fdd651384a8c78ba8c63ec432d26651adb83c08373555e5f92bae25",
+          "mysql.guardless": "8a5eb7d3b2a1ff3d219ff03611343142814d22a5e6faf6061fd48e4061690c9e",
+          "sqlite.full": "59494d7c5ccd7f9fc62eded5422285d9f0b3f6937c8f6c0a87ecc440b5f20b69",
+          "sqlite.guardless": "27c79ca0474e5fa3bf245c3fc54f9334d8e9d57916b40aed5d786db111ca8413"
+        }
       }
     ],
     "fields": [

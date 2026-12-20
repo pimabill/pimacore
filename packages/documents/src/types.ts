@@ -77,6 +77,41 @@ export interface DocumentLine {
   readonly expiresOn: string | null
 }
 
+export type FiscalStatus = 'pending' | 'signed' | 'failed'
+
+/** What a fiscal authority answered for a document, as the host recorded it. */
+export interface DocumentFiscal {
+  readonly authority: string
+  readonly status: FiscalStatus
+  readonly fiscalNumber: string | null
+  readonly verificationCode: string | null
+  readonly qrPayload: string | null
+  readonly deviceId: string | null
+  /** When the authority signed the document (ISO 8601); null until it is signed. */
+  readonly signedAt: string | null
+  readonly errorCode: string | null
+  readonly errorMessage: string | null
+  readonly updatedAt: string
+}
+
+/** One authority's answer for a document. Fields left out are stored as null. */
+export interface RecordFiscalResultInput {
+  readonly documentId: string
+  /** Who signs the document, as the host names it. One record per document and authority. */
+  readonly authority: string
+  readonly status: FiscalStatus
+  /** Required when `status` is signed. */
+  readonly fiscalNumber?: string
+  readonly verificationCode?: string
+  readonly qrPayload?: string
+  readonly deviceId?: string
+  /** ISO 8601; defaults to now when signed. */
+  readonly signedAt?: string
+  /** Required when `status` is failed. */
+  readonly errorCode?: string
+  readonly errorMessage?: string
+}
+
 export interface DocumentSummary {
   readonly id: string
   readonly type: DocumentType
@@ -100,6 +135,8 @@ export interface DocumentSummary {
   readonly voidReason: string | null
   readonly metadata: Readonly<Record<string, unknown>>
   readonly lines: readonly DocumentLine[]
+  /** Fiscal records by authority; empty for a document no host has recorded a result for. */
+  readonly fiscal: readonly DocumentFiscal[]
   readonly createdAt: string
 }
 

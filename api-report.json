@@ -124,8 +124,10 @@
     ],
     "@pimacore/documents": [
       "APPROVE_COMMAND: string",
+      "DOCUMENT_FISCALISED: string",
       "DOCUMENT_STATUSES: object",
       "DOCUMENT_TYPES: object",
+      "FISCAL_TRANSITION_INVALID: string",
       "POSTABLE_TYPES: object",
       "TRANSITIONS: object",
       "agingReportQuery: object",
@@ -136,6 +138,7 @@
       "createDocumentsService: function",
       "createPostingRule: object",
       "createTaxCode: object",
+      "documentFiscalTable: object",
       "documentIdempotencyTable: object",
       "documentLineTable: object",
       "documentLinkTable: object",
@@ -144,6 +147,7 @@
       "documentsAddedColumns: object",
       "documentsApi: object",
       "documentsCommands: object",
+      "documentsFiscalTables: object",
       "documentsQueries: object",
       "documentsTables: object",
       "getDocument: object",
@@ -155,6 +159,7 @@
       "postDocument: object",
       "postingRuleLegTable: object",
       "postingRuleSetTable: object",
+      "recordFiscalResult: object",
       "submitDocument: object",
       "taxCodeTable: object",
       "updateDocument: object",
@@ -1968,6 +1973,69 @@
           }
         },
         "required": ["documentId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.fiscal.record",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.fiscal",
+      "description": "Record a fiscal authority's answer for a posted document: pending, signed or failed. One record per document and authority; a failed one can go back to pending for a retry, and a signed one is final. A document with a signed record cannot be voided.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "signed", "failed"]
+          },
+          "fiscalNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "verificationCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "qrPayload": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "signedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "errorMessage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["documentId", "authority", "status"],
         "additionalProperties": false
       }
     },

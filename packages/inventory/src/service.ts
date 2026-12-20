@@ -2,6 +2,7 @@ import { type Ctx, defineModule, type ModuleManifest, type ModuleRuntime } from 
 import { documentsApi } from '@pimacore/documents'
 import { addColumnMigration, tableMigrations } from '@pimacore/storage'
 import {
+  costingGuard,
   createLocation,
   expiringWithin,
   getMove,
@@ -17,7 +18,13 @@ import {
   stockLevels,
   trackItem,
 } from './operations'
-import { inventoryAddedColumns, inventoryLotTables, inventoryTables } from './schema'
+import {
+  inventoryAddedColumns,
+  inventoryCostingLockTable,
+  inventoryLotAddedColumns,
+  inventoryLotTables,
+  inventoryTables,
+} from './schema'
 import type {
   CountInput,
   CreateLocationInput,
@@ -37,7 +44,7 @@ import type {
   TransferInput,
 } from './types'
 
-/** Stock by location at moving-average cost. Every method runs a command or query. */
+/** Stock by location, valued at moving-average or FIFO cost. Every method runs a command or query. */
 export interface InventoryService {
   createLocation(ctx: Ctx, input: CreateLocationInput): Promise<Location>
   listLocations(ctx: Ctx): Promise<Location[]>
@@ -75,7 +82,7 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
     id: 'inventory',
     version: '0.1.0',
     deps: fromDocuments ? { ...inventoryDeps, documents: documentsApi } : inventoryDeps,
-    tables: [...inventoryTables, ...inventoryLotTables].map((def) => ({
+    tables: [...inventoryTables, ...inventoryLotTables, inventoryCostingLockTable].map((def) => ({
       name: def.name,
       tenantScoped: def.tenantScoped,
     })),
@@ -83,8 +90,10 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
       ...inventoryTables.flatMap((def) => tableMigrations(def)),
       ...inventoryAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
       ...inventoryLotTables.flatMap((def) => tableMigrations(def)),
+      ...inventoryLotAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
+      ...tableMigrations(inventoryCostingLockTable),
     ],
-    provides: [itemUnitUsage],
+    provides: [itemUnitUsage, costingGuard],
     services: {
       inventory: (runtime: ModuleRuntime): InventoryService => ({
         createLocation: (ctx, input) => runtime.run(createLocation, ctx, input),

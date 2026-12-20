@@ -9,7 +9,8 @@ import {
   useDeps,
 } from '@pimacore/core'
 import { ledgerApi } from '@pimacore/ledger'
-import { toBigIntValue } from '@pimacore/storage'
+import { toBigIntValue, toBoolValue } from '@pimacore/storage'
+import { costingOf, parseCosting } from './costing'
 import { fromMicro } from './quantity'
 import {
   InventoryStore,
@@ -63,9 +64,9 @@ export type LotPicking =
 
 /**
  * What a move does to one item at one location. `in` adds stock at a known
- * value; `out` takes stock at the moving-average cost; `set` brings a
- * location to a counted quantity; `shift` moves stock between locations
- * without changing its value.
+ * value; `out` takes stock at the moving-average cost, or from the oldest
+ * layers under FIFO; `set` brings a location to a counted quantity; `shift`
+ * moves stock between locations without changing its value.
  */
 export type Intent =
   | {
@@ -74,6 +75,8 @@ export type Intent =
       readonly locationId: string
       readonly quantity: bigint
       readonly value: bigint
+      /** What the lot gains where that is not `value`: a reversal returns each lot what it gave up. */
+      readonly lotValue?: bigint
       readonly entered?: Entered
       readonly lot?: LotRef
     }
@@ -211,6 +214,46 @@ function allocate(total: bigint, parts: readonly bigint[]): bigint[] {
   return shares
 }
 
+/**
+ * `total` shared out in proportion to `weights`, rounded down, and the units
+ * lost to rounding handed out one each, in order, to the parts that still
+ * have room under their `caps`. With caps that add up to at least `total`,
+ * nothing is lost and no part passes its cap.
+ */
+function distribute(
+  total: bigint,
+  weights: readonly bigint[],
+  caps: readonly bigint[] | undefined,
+): bigint[] {
+  const whole = weights.reduce((sum, weight) => sum + weight, 0n)
+  const shares = weights.map((weight) => (whole === 0n ? 0n : (total * weight) / whole))
+  let left = total - shares.reduce((sum, share) => sum + share, 0n)
+  while (left > 0n) {
+    let gave = false
+    for (const [index, share] of shares.entries()) {
+      if (left === 0n) break
+      const cap = caps?.[index]
+      if ((weights[index] ?? 0n) === 0n || (cap !== undefined && share >= cap)) continue
+      shares[index] = share + 1n
+      left -= 1n
+      gave = true
+    }
+    if (!gave) break
+  }
+  return shares
+}
+
+const min = (a: bigint, b: bigint): bigint => (a < b ? a : b)
+
+/** What a FIFO layer gives up when `quantity` of its `total` is taken: all its value when it empties, otherwise a half-up share. The layer keeps the rest. */
+function layerValue(value: bigint, quantity: bigint, total: bigint): bigint {
+  if (quantity === total) return value
+  return (value * quantity * 2n + total) / (total * 2n)
+}
+
+/** The code a hidden FIFO layer carries: lots need one, and no lot a user names can look like it. */
+const SYSTEM_LOT_CODE = 'system:'
+
 /** `quantity / total` of `value`, half away from zero; all of it when the whole quantity goes. */
 function proRata(value: bigint, quantity: bigint, total: bigint): bigint {
   if (quantity === total) return value
@@ -233,10 +276,15 @@ function intentLotIds(intent: Intent): string[] {
   return []
 }
 
-/** An item without lots has none to name. */
-function assertNoLots(intent: Intent): void {
+/**
+ * An item without lots has none to name. Under FIFO its hidden cost layers
+ * can be named by id, which is how a reversal returns to the layer it left.
+ */
+function assertNoLots(intent: Intent, fifo: boolean): void {
   const named =
-    intent.op === 'in' || intent.op === 'set' ? intent.lot !== undefined : intent.pick !== undefined
+    intent.op === 'in' || intent.op === 'set'
+      ? intent.lot !== undefined && !(fifo && 'id' in intent.lot)
+      : intent.pick !== undefined && !(fifo && 'lots' in intent.pick)
   if (named) {
     throw invalidInput(
       `Item ${intent.itemId} is not tracked by lot, so a move cannot name a lot.`,
@@ -360,6 +408,15 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
   }
 
   await ledger.lockPeriod(cx.ctx, spec.occurredOn)
+  let method = await store.frozenCosting()
+  if (method === null) {
+    method = await store.lockCosting()
+    if (method === null) {
+      method = await costingOf(cx.runtime, cx.ctx, true)
+      await store.freezeCosting(method)
+    }
+  }
+  const fifo = parseCosting(method) === 'fifo'
   const locationIds = new Set<string>([spec.locationId])
   if (spec.toLocationId !== null) locationIds.add(spec.toLocationId)
   for (const intent of spec.intents) {
@@ -444,20 +501,24 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     return state
   }
 
+  // Under FIFO every item keeps cost layers, so its lots are loaded even when it is not tracked by lot.
+  const layered = (state: ItemState) => fifo || state.row.tracking !== 'none'
   for (const [itemId, state] of items) {
     const own = spec.intents.filter((intent) => intent.itemId === itemId)
     if (state.row.tracking === 'none') {
-      for (const intent of own) assertNoLots(intent)
-      continue
+      for (const intent of own) assertNoLots(intent, fifo)
+      if (!fifo) continue
     }
     const locations = new Set<string>()
     const ids = new Set<string>()
     for (const intent of own) {
-      assertLotsGiven(state.row.tracking, intent)
+      if (state.row.tracking !== 'none') assertLotsGiven(state.row.tracking, intent)
       for (const locationId of intentLocations(intent)) locations.add(locationId)
       for (const lotId of intentLotIds(intent)) ids.add(lotId)
     }
-    for (const row of await store.lockedLotBalances(itemId, [...locations].sort())) {
+    // Moving average settles lot values across the whole item, so it reads every location.
+    const lotRows = await store.lockedLotBalances(itemId, fifo ? [...locations].sort() : undefined)
+    for (const row of lotRows) {
       lotStates.set(`${row.lot_id}\u0000${row.location_id}`, {
         itemId,
         lotId: row.lot_id,
@@ -471,7 +532,10 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     }
     for (const lot of await store.lotsByIds([...ids])) registerLot(lot)
     for (const intent of own) {
-      for (const lotId of intentLotIds(intent)) lotOf(itemId, lotId)
+      for (const lotId of intentLotIds(intent)) {
+        const lot = lotOf(itemId, lotId)
+        if (state.row.tracking === 'none' && !toBoolValue(lot.system)) assertNoLots(intent, false)
+      }
     }
   }
 
@@ -494,16 +558,19 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     }
     return lot
   }
-  const createLot = (itemId: string, ref: LotRef): LotRow => {
-    if ('id' in ref) throw lotUnknown(itemId, ref.id)
+  const createLot = (itemId: string, ref: LotRef | null): LotRow => {
+    if (ref !== null && 'id' in ref) throw lotUnknown(itemId, ref.id)
+    const id = newId(cx.runtime.clock.now().getTime())
+    // A null ref is the hidden cost layer of a receipt of an item without lots, under FIFO.
     const lot: LotRow = {
       tenant_id: store.tenantId,
-      id: newId(cx.runtime.clock.now().getTime()),
+      id,
       item_id: itemId,
-      code: ref.code,
-      expires_on: ref.expiresOn,
+      code: ref === null ? `${SYSTEM_LOT_CODE}${id}` : ref.code,
+      expires_on: ref === null ? null : ref.expiresOn,
       received_on: spec.occurredOn,
       created_at: cx.runtime.clock.now().toISOString(),
+      system: ref === null,
     }
     newLots.push(lot)
     registerLot(lot)
@@ -527,9 +594,11 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     value: bigint,
     entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'> = typed(undefined, false),
     lotId: string | null = null,
+    lotValue: bigint | null = null,
   ) => {
     lines.push({
       ...entered,
+      lot_value_minor: lotValue,
       tenant_id: store.tenantId,
       move_id: moveId,
       item_id: itemId,
@@ -539,6 +608,11 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       lot_id: lotId,
     })
   }
+  /**
+   * Value a lot was given beyond what the item received, per item, with the
+   * lots it went to; the item's other lots make it up once the move is done.
+   */
+  const unsettled = new Map<string, { gap: bigint; lots: Set<LotState> }>()
   const take = async (
     state: ItemState,
     itemId: string,
@@ -563,6 +637,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     value: bigint,
     entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'>,
     lot?: LotRow,
+    lotValue?: bigint,
   ) => {
     const balance = await balanceOf(itemId, locationId)
     balance.quantity += quantity
@@ -571,8 +646,14 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     if (lot !== undefined) {
       const lotState = lotStateOf(lot, locationId)
       lotState.quantity += quantity
-      lotState.value += value
+      lotState.value += lotValue ?? value
       lotState.dirty = true
+      if (lotValue !== undefined && lotValue !== value) {
+        const owed = unsettled.get(itemId) ?? { gap: 0n, lots: new Set<LotState>() }
+        owed.gap += lotValue - value
+        owed.lots.add(lotState)
+        unsettled.set(itemId, owed)
+      }
     }
     line(itemId, locationId, quantity, value, entered, lot?.id ?? null)
   }
@@ -607,6 +688,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     const available = fresh.reduce((sum, lotState) => sum + lotState.quantity, 0n)
     if (available < quantity) {
       const held = here.reduce((sum, lotState) => sum + lotState.quantity, 0n)
+      if (state.row.tracking === 'none') throw insufficient(itemId, locationId, quantity, held)
       throw insufficientInDate(itemId, locationId, quantity, available, held - available)
     }
     const picks: LotPick[] = []
@@ -624,7 +706,13 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     }
     return picks
   }
-  /** Take from specific lots at a location; the item's value leaves at its moving-average cost, shared out by quantity. */
+  /**
+   * Take from specific lots at a location. Under FIFO each lot gives up its
+   * own value in proportion to the quantity taken. Under moving average the
+   * item's value leaves at its average cost, shared out by quantity, then
+   * corrected so that no lot gives up more than it holds and a lot that
+   * empties gives up all it holds (see `moveAverageValue`).
+   */
   const takeFromLots = async (
     state: ItemState,
     itemId: string,
@@ -641,20 +729,37 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         throw insufficientLot(itemId, locationId, entry.lot, entry.quantity, held)
       }
     }
-    const value = averageValue(state, total)
-    const shares = allocate(
-      value,
-      picks.map((entry) => entry.quantity),
-    )
+    const average = fifo ? 0n : averageValue(state, total)
     balance.quantity -= total
     state.quantity -= total
-    state.value -= value
+    const lotStatesOf = picks.map((entry) => lotStateOf(entry.lot, locationId))
+    const takes = fifo
+      ? picks.map((entry, index) =>
+          layerValue(
+            lotStatesOf[index]?.value ?? 0n,
+            entry.quantity,
+            lotStatesOf[index]?.quantity ?? 0n,
+          ),
+        )
+      : averageTakes(average, picks, lotStatesOf)
+    const taken = takes.reduce((sum, take) => sum + take, 0n)
+    // Under moving average the lines carry the item's average, shared out by quantity, which is what
+    // the journal posts; the lots give up what they actually hold, kept in `lot_value_minor`.
+    const lineShares = fifo
+      ? takes
+      : allocate(
+          average,
+          picks.map((entry) => entry.quantity),
+        )
+    state.value -= fifo ? taken : average
     for (const [index, entry] of picks.entries()) {
-      const share = shares[index] ?? 0n
-      const lotState = lotStateOf(entry.lot, locationId)
+      const take = takes[index] ?? 0n
+      const lotState = lotStatesOf[index]
+      if (lotState === undefined) continue
       lotState.quantity -= entry.quantity
-      lotState.value -= share
+      lotState.value -= take
       lotState.dirty = true
+      const share = lineShares[index] ?? 0n
       line(
         itemId,
         locationId,
@@ -662,7 +767,95 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         -share,
         typed(entry.entered, negativeEntered),
         entry.lot.id,
+        share === take ? null : -take,
       )
+    }
+    if (!fifo) moveAverageValue(itemId, average - taken)
+  }
+  /**
+   * What each picked lot gives up when `average` of the item's value leaves
+   * with them. Each gets its share by quantity, but never more than it
+   * holds, and a lot that empties gives up everything it holds. The gap
+   * this opens against `average` falls first on the other picked lots that
+   * stay in stock, within what they hold. Anything left over is for
+   * `moveAverageValue`.
+   */
+  const averageTakes = (
+    average: bigint,
+    picks: readonly LotPick[],
+    held: readonly LotState[],
+  ): bigint[] => {
+    const takes = allocate(
+      average,
+      picks.map((entry) => entry.quantity),
+    )
+    const stays = picks.map((entry, index) => entry.quantity < (held[index]?.quantity ?? 0n))
+    for (const [index, lotState] of held.entries()) {
+      takes[index] =
+        stays[index] === true ? min(takes[index] ?? 0n, lotState.value) : lotState.value
+    }
+    let gap = average - takes.reduce((sum, take) => sum + take, 0n)
+    if (gap > 0n) {
+      const rooms = held.map((lotState, index) =>
+        stays[index] === true ? lotState.value - (takes[index] ?? 0n) : 0n,
+      )
+      const room = rooms.reduce((sum, amount) => sum + amount, 0n)
+      const more = distribute(min(gap, room), rooms, rooms)
+      for (const [index, amount] of more.entries()) takes[index] = (takes[index] ?? 0n) + amount
+      gap -= more.reduce((sum, amount) => sum + amount, 0n)
+    } else if (gap < 0n) {
+      const shares = held.map((_, index) => (stays[index] === true ? (takes[index] ?? 0n) : 0n))
+      const share = shares.reduce((sum, amount) => sum + amount, 0n)
+      const less = distribute(min(-gap, share), shares, shares)
+      for (const [index, amount] of less.entries()) takes[index] = (takes[index] ?? 0n) - amount
+    }
+    return takes
+  }
+  /**
+   * Moves `gap` of value between the item's lots after a take: a positive gap
+   * comes off lots that hold value, by value; a negative one goes to lots in
+   * stock, by quantity. The lots still add up to the item's value, and no
+   * lot goes below nothing.
+   */
+  const moveAverageValue = (itemId: string, gap: bigint, apart?: ReadonlySet<LotState>) => {
+    if (gap === 0n) return
+    const states = [...lotStates.values()]
+      .filter((lotState) => lotState.itemId === itemId)
+      .sort(
+        (a, b) =>
+          (a.locationId === b.locationId ? 0 : a.locationId < b.locationId ? -1 : 1) ||
+          (a.lotId === b.lotId ? 0 : a.lotId < b.lotId ? -1 : 1),
+      )
+    const shrinks = gap > 0n
+    const holds = (lotState: LotState) => (shrinks ? lotState.value > 0n : lotState.quantity > 0n)
+    // Lots named in `apart` were just put right, so the rest make up the difference, if they can.
+    const spare = states.filter((lotState) => holds(lotState) && apart?.has(lotState) !== true)
+    const room = spare.reduce((sum, lotState) => sum + (shrinks ? lotState.value : 1n), 0n)
+    const others = spare.length > 0 && (!shrinks || room >= gap) ? spare : states.filter(holds)
+    const amounts = shrinks
+      ? distribute(
+          gap,
+          others.map((lotState) => lotState.value),
+          others.map((lotState) => lotState.value),
+        )
+      : distribute(
+          -gap,
+          others.map((lotState) => lotState.quantity),
+          undefined,
+        )
+    if (amounts.reduce((sum, amount) => sum + amount, 0n) !== (shrinks ? gap : -gap)) {
+      throw new ErpError({
+        code: knownErrorCodes.CONFLICT,
+        message: `Item ${itemId} has ${gap} of lot value that its other lots cannot take.`,
+        fix: 'Report this: the lots of an item no longer add up to its value.',
+        details: { itemId },
+      })
+    }
+    for (const [index, lotState] of others.entries()) {
+      const amount = amounts[index] ?? 0n
+      if (amount === 0n) continue
+      lotState.value += shrinks ? -amount : amount
+      lotState.dirty = true
     }
   }
   /** The value of stock found at a count: the item's average cost, or the line's cost when it has none. */
@@ -692,12 +885,15 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
   for (const intent of spec.intents) {
     const state = items.get(intent.itemId)
     if (state === undefined) throw notTracked(intent.itemId)
-    const withLots = state.row.tracking !== 'none'
+    const withLots = layered(state)
+    const tracked = state.row.tracking !== 'none'
     switch (intent.op) {
       case 'in': {
         const lot =
           intent.lot === undefined
-            ? undefined
+            ? tracked || !fifo
+              ? undefined
+              : createLot(intent.itemId, null)
             : ((await findLot(intent.itemId, intent.lot)) ?? createLot(intent.itemId, intent.lot))
         await put(
           state,
@@ -707,6 +903,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
           intent.value,
           typed(intent.entered, false),
           lot,
+          intent.lotValue,
         )
         break
       }
@@ -810,17 +1007,31 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       case 'set': {
         const balance = await balanceOf(intent.itemId, intent.locationId)
         const lot =
-          withLots && intent.lot !== undefined
-            ? await findLot(intent.itemId, intent.lot)
-            : undefined
-        const current = withLots
+          tracked && intent.lot !== undefined ? await findLot(intent.itemId, intent.lot) : undefined
+        const current = tracked
           ? lot === undefined
             ? 0n
             : lotStateOf(lot, intent.locationId).quantity
           : balance.quantity
         const variance = intent.counted - current
         if (variance < 0n) {
-          if (lot === undefined) {
+          if (lot === undefined && fifo) {
+            // Stock missing from an item without lots comes off its oldest layers.
+            await takeFromLots(
+              state,
+              intent.itemId,
+              intent.locationId,
+              pickLots(
+                state,
+                intent.itemId,
+                intent.locationId,
+                -variance,
+                undefined,
+                intent.entered,
+              ),
+              false,
+            )
+          } else if (lot === undefined) {
             await take(
               state,
               intent.itemId,
@@ -839,7 +1050,12 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
           }
         } else if (variance > 0n) {
           const found =
-            lot ?? (intent.lot === undefined ? undefined : createLot(intent.itemId, intent.lot))
+            lot ??
+            (intent.lot === undefined
+              ? fifo
+                ? createLot(intent.itemId, null)
+                : undefined
+              : createLot(intent.itemId, intent.lot))
           await put(
             state,
             intent.itemId,
@@ -854,6 +1070,8 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       }
     }
   }
+
+  for (const [itemId, owed] of unsettled) moveAverageValue(itemId, owed.gap, owed.lots)
 
   const now = cx.runtime.clock.now().toISOString()
   const net = lines.reduce((sum, entry) => sum + entry.value_minor, 0n)
@@ -917,6 +1135,18 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         (a.lotId === b.lotId ? 0 : a.lotId < b.lotId ? -1 : 1),
     )
   for (const lotState of touched) {
+    if (lotState.value < 0n || (lotState.quantity === 0n && lotState.value !== 0n)) {
+      throw new ErpError({
+        code: knownErrorCodes.CONFLICT,
+        message: `Lot ${lotState.lotId} of item ${lotState.itemId} would hold ${lotState.value} for ${fromMicro(lotState.quantity)}.`,
+        fix: 'Report this: a stock move left a lot with a negative value, or with value and no stock.',
+        details: {
+          itemId: lotState.itemId,
+          lotId: lotState.lotId,
+          locationId: lotState.locationId,
+        },
+      })
+    }
     await store.setLotBalance(
       {
         tenant_id: store.tenantId,
@@ -1042,7 +1272,14 @@ export function reversalIntents(move: MoveRow, lines: readonly MoveLineRow[]): I
           locationId: entry.location_id,
           quantity: -quantity,
           value: -toBigIntValue(entry.value_minor),
-          ...(entry.lot_id === null ? {} : { lot: { id: entry.lot_id } }),
+          ...(entry.lot_id === null
+            ? {}
+            : {
+                lot: { id: entry.lot_id },
+                ...(entry.lot_value_minor === null
+                  ? {}
+                  : { lotValue: -toBigIntValue(entry.lot_value_minor) }),
+              }),
         }
   })
 }

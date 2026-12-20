@@ -36,6 +36,30 @@ await erp.documents.createDraft(ctx, 'invoice', {
 
 The workshop's 60,000 posts to `training`, the consulting to the rule's revenue account, and tax and the receivable as the rule says. The line's account takes the direction of the rule leg it replaces, so the rule still needs that leg. The account must accept postings and be kept in the document's currency, or in any currency. Receipts post only by their rule and refuse a line account.
 
+## Receive stock into a lot from a bill
+
+A bill line for an item the inventory module tracks by lot names the lot the stock goes into, and its last day of use for an item tracked with expiry:
+
+```ts
+await erp.documents.issue(ctx, 'bill', {
+  partyId: supplier.id,
+  currency: 'UGX',
+  idempotencyKey: 'bill-5521',
+  lines: [
+    {
+      description: 'Amoxicillin 500mg',
+      itemId: amoxicillin.id,
+      quantity: '20',
+      unitPrice: Money.fromDecimal('5000', 'UGX'),
+      lot: 'AX-1',
+      expiresOn: '2027-03-31',
+    },
+  ],
+})
+```
+
+`lot` and `expiresOn` are for bill lines of catalog items only, and `expiresOn` needs `lot`; anything else fails with `INVALID_INPUT`. Documents store them with the line and return them as `lot` and `expiresOn` (null when not given). What a lot is and how it is received are in the [Inventory guide](../inventory/#lots-and-expiry).
+
 ## Void a posted document
 
 ```ts

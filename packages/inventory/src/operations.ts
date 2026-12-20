@@ -19,8 +19,9 @@ import {
 } from '@pimacore/core'
 import { documentsApi } from '@pimacore/documents'
 import { ledgerApi } from '@pimacore/ledger'
-import { settingsApi } from '@pimacore/settings'
-import { toBigIntValue } from '@pimacore/storage'
+import { settingGuardApi, settingsApi } from '@pimacore/settings'
+import { toBigIntValue, toBoolValue } from '@pimacore/storage'
+import { COSTING_SETTING, costingLocked, costingOf, parseCosting } from './costing'
 import {
   applyMove,
   type Entered,
@@ -225,6 +226,27 @@ async function outQuantity(
 export const itemUnitUsage = provide(itemUnitUsageApi, (runtime) => ({
   isUsed: async (ctx: Ctx, itemId: string, unit: string) =>
     (await InventoryStore.open(runtime, ctx)).unitUsed(itemId, unit),
+}))
+
+/**
+ * Keeps `inventory.costing` to the two methods, and refuses to change it once
+ * the tenant has any stock move: those moves were valued by the old method.
+ */
+export const costingGuard = provide(settingGuardApi, (runtime) => ({
+  lock: async (ctx: Ctx, key: string) => {
+    if (key !== COSTING_SETTING) return false
+    await (await InventoryStore.open(runtime, ctx)).lockCosting()
+    return true
+  },
+  check: async (ctx: Ctx, key: string, value: unknown) => {
+    if (key !== COSTING_SETTING) return
+    const requested = parseCosting(value)
+    const current = await costingOf(runtime, ctx, true)
+    if (requested === current) return
+    if (await (await InventoryStore.open(runtime, ctx)).hasMoves()) {
+      throw costingLocked(current, requested)
+    }
+  },
 }))
 const moveBase = {
   occurredOn: s.date().optional(),
@@ -653,16 +675,21 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         )
       }
       const invoice = type === 'invoice'
-      const withLots = rows.find(
-        (row) => row.tracking !== 'none' && lines.some((entry) => entry.itemId === row.item_id),
-      )
-      if (!invoice && withLots !== undefined) {
-        throw new ErpError({
-          code: LOT_REQUIRED,
-          message: `Bill ${documentId} has item ${withLots.item_id}, which is tracked by lot, and a bill line carries no lot.`,
-          fix: 'Receive lot-tracked items with inventory.stock.receive, giving each lot code, and leave their item off the bill lines.',
-          details: { documentId, itemId: withLots.item_id },
-        })
+      const trackingOf = new Map(rows.map((row) => [row.item_id, row.tracking]))
+      if (!invoice) {
+        for (const entry of lines) {
+          const tracking = trackingOf.get(entry.itemId ?? '')
+          if (tracking === undefined || tracking === 'none' || entry.lot !== null) continue
+          throw new ErpError({
+            code: LOT_REQUIRED,
+            message: `Line ${document.lines.indexOf(entry) + 1} of bill ${documentId} is item ${entry.itemId}, which is tracked by lot, and the line has no lot.`,
+            fix:
+              tracking === 'lot_expiry'
+                ? 'Add the lot code (lot) and the expiry date (expiresOn) to the bill line.'
+                : 'Add the lot code (lot) to the bill line.',
+            details: { documentId, itemId: entry.itemId, line: document.lines.indexOf(entry) },
+          })
+        }
       }
       await applyMove(cx, {
         kind: invoice ? 'issue' : 'receipt',
@@ -679,7 +706,16 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           const quantity = toMicro(entry.quantity, `lines[${index}].quantity`)
           return invoice
             ? { op: 'out', itemId, locationId, quantity }
-            : { op: 'in', itemId, locationId, quantity, value: entry.amount.amount }
+            : {
+                op: 'in',
+                itemId,
+                locationId,
+                quantity,
+                value: entry.amount.amount,
+                ...(entry.lot === null
+                  ? {}
+                  : { lot: { code: entry.lot, expiresOn: entry.expiresOn } }),
+              }
         }),
         counterAccount: () => account(cx, invoice ? 'cogs' : 'purchases'),
         inventoryAccount: () => account(cx, 'inventory'),
@@ -819,7 +855,26 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           })
         }
       }
-      for (const row of items.filter((entry) => entry.tracking !== 'none')) {
+      const fifo = (await costingOf(cx.runtime, cx.ctx)) === 'fifo'
+      for (const balance of lotBalances) {
+        const quantity = toBigIntValue(balance.quantity_micro)
+        const value = toBigIntValue(balance.value_minor)
+        if (value < 0n) {
+          issues.push({
+            kind: 'lot_value_negative',
+            entityId: balance.lot_id,
+            message: `Lot ${balance.lot_id} at location ${balance.location_id} is valued at ${value}; a lot is never worth less than nothing.`,
+          })
+        }
+        if (quantity === 0n && value !== 0n) {
+          issues.push({
+            kind: 'lot_value_without_stock',
+            entityId: balance.lot_id,
+            message: `Lot ${balance.lot_id} at location ${balance.location_id} has no stock but is valued at ${value}.`,
+          })
+        }
+      }
+      for (const row of items.filter((entry) => fifo || entry.tracking !== 'none')) {
         for (const balance of balances.filter((entry) => entry.item_id === row.item_id)) {
           const lotted = lotQuantity.get(`${row.item_id}\u0000${balance.location_id}`) ?? 0n
           if (lotted !== toBigIntValue(balance.quantity_micro)) {
@@ -1081,7 +1136,7 @@ async function lotStock(
   for (const row of balances) {
     const lot = lots.get(row.lot_id)
     const currency = currencies.get(row.item_id)
-    if (lot !== undefined && currency !== undefined) {
+    if (lot !== undefined && currency !== undefined && !toBoolValue(lot.system)) {
       stock.push(lotStockOf(row, lot, currency, today(cx)))
     }
   }

@@ -1,5 +1,12 @@
 import { type ColumnDef, col, sql, type TableDef, table } from '@pimacore/storage'
 
+/** Coordinates the first stock move with costing changes, including for an empty tenant. */
+export const inventoryCostingLockTable: TableDef = table('inventory_costing_lock', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('method'))
+  t.primaryKey('tenant_id')
+})
+
 /** A place stock is kept: a warehouse, a shop, a van. */
 export const inventoryLocationTable: TableDef = table('inventory_location', (t) => {
   t.column(col.text('tenant_id').notNull())
@@ -145,4 +152,13 @@ export const inventoryAddedColumns: readonly { table: string; column: ColumnDef 
   { table: 'inventory_item', column: col.text('tracking').notNull().default('none').build() },
   // The lot a move line took stock from or put it into; null for items without lots.
   { table: 'inventory_move_line', column: col.text('lot_id').build() },
+]
+
+/** Columns added to the lot tables after their first release, each its own migration step. */
+export const inventoryLotAddedColumns: readonly { table: string; column: ColumnDef }[] = [
+  // A hidden cost layer: the lot an untracked item's receipt creates under FIFO. Never listed as a lot.
+  { table: 'inventory_lot', column: col.bool('system').notNull().default(false).build() },
+  // What a move line took from its lot, when that is not the line's own value: under moving average
+  // the lot gives up what it holds, while the line keeps the item's average share the journal posts.
+  { table: 'inventory_move_line', column: col.bigint('lot_value_minor').build() },
 ]

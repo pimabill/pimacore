@@ -58,6 +58,9 @@ export const documentLineTable: TableDef = table('document_line', (t) => {
 export const documentsAddedColumns: readonly { table: string; column: ColumnDef }[] = [
   // A line may post to its own revenue or expense account instead of the rule's.
   { table: 'document_line', column: col.text('account_id').build() },
+  // The lot a bill line's stock is received into, and its last day of use.
+  { table: 'document_line', column: col.text('lot').build() },
+  { table: 'document_line', column: col.text('expires_on').build() },
 ]
 
 export const documentLinkTable: TableDef = table('document_link', (t) => {

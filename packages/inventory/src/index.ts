@@ -1,10 +1,11 @@
 /**
- * Stock by location at moving-average cost: receipts, issues, transfers,
+ * Stock by location at moving-average or FIFO cost: receipts, issues, transfers,
  * counts and reversals, each posted to the ledger, and kept in step with
  * invoices and bills of tracked items.
  *
  * @module @pimacore/inventory
  */
+export { COSTING_LOCKED, COSTING_SETTING } from './costing'
 export {
   EXPIRY_REQUIRED,
   INSUFFICIENT_STOCK,

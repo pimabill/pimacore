@@ -74,6 +74,8 @@ const lineInput = s.object({
   unitPrice: s.money(),
   taxCode: s.string({ max: 32, upperCase: true }).nullable().optional(),
   accountId: s.id().nullable().optional(),
+  lot: s.string({ min: 1, max: 64 }).nullable().optional(),
+  expiresOn: s.date().nullable().optional(),
 })
 
 const documentFields = {
@@ -122,6 +124,8 @@ interface ResolvedLine {
   readonly taxMinor: bigint
   readonly taxCode: string | null
   readonly accountId: string | null
+  readonly lot: string | null
+  readonly expiresOn: string | null
 }
 
 /** The rule role a line's own account replaces, per document type. */
@@ -178,6 +182,24 @@ async function resolveLines(
   const out: ResolvedLine[] = []
   for (const [index, line] of lines.entries()) {
     const accountId = await resolveLineAccount(cx, type, currency, index, line.accountId)
+    const lot = line.lot === undefined || line.lot === null ? null : line.lot.trim()
+    const expiresOn = line.expiresOn ?? null
+    if (lot === '' || (lot === null && expiresOn !== null)) {
+      throw invalidInput(
+        lot === ''
+          ? `Line ${index} has an empty lot code.`
+          : `Line ${index} has an expiry date but no lot, and an expiry date belongs to a lot.`,
+        { path: `lines[${index}].lot` },
+        'Give the lot code, or remove the expiry date.',
+      )
+    }
+    if (lot !== null && (type !== 'bill' || line.itemId === undefined || line.itemId === null)) {
+      throw invalidInput(
+        `Line ${index} names a lot, which only a bill line for a catalog item can do, since a lot is stock being received.`,
+        { path: `lines[${index}].lot` },
+        'Remove lot and expiresOn, or name the item on a bill line.',
+      )
+    }
     if (line.unitPrice.currency !== currency) {
       throw new ErpError({
         code: knownErrorCodes.INVALID_INPUT,
@@ -217,6 +239,8 @@ async function resolveLines(
       taxMinor: tax,
       taxCode,
       accountId,
+      lot,
+      expiresOn,
     })
   }
   return out
@@ -243,6 +267,8 @@ async function insertLines(
       tax_code: line.taxCode,
       sort_order: BigInt(index),
       account_id: line.accountId,
+      lot: line.lot,
+      expires_on: line.expiresOn,
     }
     await store.table('document_line').insert(lineRow)
   }
@@ -256,6 +282,8 @@ function lineKey(line: {
   unitPriceMinor: bigint
   taxCode: string | null
   accountId: string | null
+  lot: string | null
+  expiresOn: string | null
 }): string {
   return JSON.stringify([
     line.description,
@@ -264,6 +292,8 @@ function lineKey(line: {
     line.unitPriceMinor.toString(),
     line.taxCode,
     line.accountId,
+    line.lot,
+    line.expiresOn,
   ])
 }
 
@@ -309,6 +339,10 @@ async function createRow(
       ...(line.accountId === undefined || line.accountId === null
         ? {}
         : { accountId: line.accountId }),
+      // Likewise: only when given.
+      ...(line.lot === undefined || line.lot === null
+        ? {}
+        : { lot: line.lot.trim(), expiresOn: line.expiresOn ?? null }),
     })),
     metadata,
   })
@@ -761,6 +795,8 @@ export const updateDocument = defineCommand({
           unitPriceMinor: toBigIntValue(line.unit_price_minor),
           taxCode: toNullableString(line.tax_code),
           accountId: toNullableString(line.account_id),
+          lot: toNullableString(line.lot),
+          expiresOn: toNullableString(line.expires_on),
         }),
       )
       const after = resolved.map((line) =>

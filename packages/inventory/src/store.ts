@@ -52,6 +52,8 @@ export interface LotRow {
   expires_on: string | null
   received_on: string
   created_at: string
+  /** A hidden cost layer of an item without lots, under FIFO. Never listed as a lot. */
+  system: boolean
 }
 
 export interface LotBalanceRow {
@@ -101,9 +103,12 @@ export interface MoveLineRow {
   entered_unit: string | null
   entered_quantity: string | null
   lot_id: string | null
+  /** Signed like `value_minor`: what the lot gained or lost, where that differs from the line's value. */
+  lot_value_minor: bigint | null
 }
 
 export interface InventoryDatabase {
+  inventory_costing_lock: { tenant_id: string; method: string | null }
   inventory_location: LocationRow
   inventory_item: ItemRow
   inventory_balance: BalanceRow
@@ -271,20 +276,18 @@ export class InventoryStore {
   // ---- lots ---------------------------------------------------------------
 
   /**
-   * An item's lot balances at these locations, locked in `(location_id,
-   * lot_id)` order. Callers hold the item's row lock; a locking read also
-   * sees balances committed after this transaction's first read on MySQL.
+   * An item's lot balances at these locations (every location when none are
+   * given), locked in `(location_id, lot_id)` order. Callers hold the item's
+   * row lock; a locking read also sees balances committed after this
+   * transaction's first read on MySQL.
    */
   async lockedLotBalances(
     itemId: string,
-    locationIds: readonly string[],
+    locationIds?: readonly string[],
   ): Promise<LotBalanceRow[]> {
-    const query = this.table('inventory_lot_balance')
-      .select()
-      .where('item_id', '=', itemId)
-      .where('location_id', 'in', [...locationIds])
-      .orderBy('location_id', 'asc')
-      .orderBy('lot_id', 'asc')
+    let query = this.table('inventory_lot_balance').select().where('item_id', '=', itemId)
+    if (locationIds !== undefined) query = query.where('location_id', 'in', [...locationIds])
+    query = query.orderBy('location_id', 'asc').orderBy('lot_id', 'asc')
     return exclusiveLock(query, engineForKind(this.runtime.dialect)).execute()
   }
 
@@ -512,6 +515,33 @@ export class InventoryStore {
       .limit(1)
       .executeTakeFirst()
     return row?.occurred_on ?? null
+  }
+
+  async frozenCosting(): Promise<string | null> {
+    return (await this.table('inventory_costing_lock').select().executeTakeFirst())?.method ?? null
+  }
+
+  /** Lock the costing decision until the host commits, even before the first move. */
+  async lockCosting(): Promise<string | null> {
+    const table = this.table('inventory_costing_lock')
+    const engine = engineForKind(this.runtime.dialect)
+    // Avoid locking the gap for an absent row on MySQL before trying to insert it.
+    if ((await table.select().executeTakeFirst()) === undefined) {
+      await insertToleratingUnique(this.executor, this.runtime.dialect, () =>
+        table.insert({ method: null }),
+      )
+    }
+    return (await exclusiveLock(table.select(), engine).executeTakeFirstOrThrow()).method
+  }
+
+  async freezeCosting(method: string): Promise<void> {
+    await this.table('inventory_costing_lock').update().set({ method }).execute()
+  }
+
+  /** Whether the tenant has any move. A locking read, so a move committed a moment ago is seen on every engine. */
+  async hasMoves(): Promise<boolean> {
+    const query = this.table('inventory_move').select().limit(1)
+    return (await shareLock(query, engineForKind(this.runtime.dialect)).execute()).length > 0
   }
 
   async moveCount(): Promise<number> {

@@ -26,6 +26,13 @@ export interface DocumentLineInput {
    * revenue (invoice, credit note) or expense (bill) account. Not on receipts.
    */
   readonly accountId?: string | null
+  /**
+   * Bills only: the lot the received stock goes into, for an item tracked by
+   * lot. Needed for such an item, and refused for any other.
+   */
+  readonly lot?: string | null
+  /** Bills only: the lot's last day of use, needed with `lot` for an item tracked with expiry. */
+  readonly expiresOn?: string | null
 }
 
 export interface CreateDocumentInput {
@@ -64,6 +71,10 @@ export interface DocumentLine {
   readonly taxCode: string | null
   /** The account this line posts to in place of the rule's; null uses the rule's. */
   readonly accountId: string | null
+  /** The lot a bill line's stock is received into; null when it names none. */
+  readonly lot: string | null
+  /** The lot's last day of use; null when the line gives none. */
+  readonly expiresOn: string | null
 }
 
 export interface DocumentSummary {

@@ -184,6 +184,8 @@
       "statusForCode: function"
     ],
     "@pimacore/inventory": [
+      "COSTING_LOCKED: string",
+      "COSTING_SETTING: string",
       "EXPIRY_REQUIRED: string",
       "INSUFFICIENT_STOCK: string",
       "LOT_EXPIRED: string",
@@ -192,15 +194,18 @@
       "LOT_UNKNOWN: string",
       "QUANTITY_SCALE: number",
       "TRACKING_LOCKED: string",
+      "costingGuard: object",
       "createLocation: object",
       "expiringWithin: object",
       "getMove: object",
       "inventory: function",
       "inventoryAddedColumns: object",
       "inventoryBalanceTable: object",
+      "inventoryCostingLockTable: object",
       "inventoryDeps: object",
       "inventoryItemTable: object",
       "inventoryLocationTable: object",
+      "inventoryLotAddedColumns: object",
       "inventoryLotBalanceTable: object",
       "inventoryLotTable: object",
       "inventoryLotTables: object",
@@ -394,6 +399,7 @@
       "nextNumber: object",
       "seriesSequence: function",
       "setSetting: object",
+      "settingGuardApi: object",
       "settings: function",
       "settingsApi: object",
       "settingsCommands: object",
@@ -1459,6 +1465,29 @@
                       "type": "null"
                     }
                   ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["description", "quantity", "unitPrice"],
@@ -1595,6 +1624,29 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
                     },
                     {
                       "type": "null"
@@ -1816,6 +1868,29 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
                     },
                     {
                       "type": "null"
@@ -4028,7 +4103,7 @@
       "kind": "command",
       "module": "settings",
       "permission": "settings.write",
-      "description": "Store a JSON value under a key for this tenant.",
+      "description": "Store a JSON value under a key for this tenant. A module that owns a key may refuse a value it cannot accept.",
       "input": {
         "type": "object",
         "properties": {

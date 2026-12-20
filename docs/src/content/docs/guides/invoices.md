@@ -73,7 +73,7 @@ Create the `idempotencyKey` when the form opens, so a double submit cannot creat
 
 `draftFromDocument(document, { type: 'credit_note' })` starts a new draft from an existing document: for "duplicate", "invoice again", or a credit note against an invoice.
 
-To edit a saved draft, load it with `draftFromDocument`, then send the lines from `draftToRequest` to `documents.document.update`. A line's `accountId` travels both ways, for lines that post to their own account (see [Documents](../documents/#post-a-line-to-its-own-account)).
+To edit a saved draft, load it with `draftFromDocument`, then send the lines from `draftToRequest` to `documents.document.update`. A line's `accountId` travels both ways, for lines that post to their own account (see [Documents](../documents/#post-a-line-to-its-own-account)). A bill line's `lot` and `expiresOn` go into the request when set (see [Documents](../documents/#receive-stock-into-a-lot-from-a-bill)).
 
 ## Rendering
 

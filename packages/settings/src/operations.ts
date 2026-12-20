@@ -1,10 +1,12 @@
 import {
   defineCommand,
   defineQuery,
+  optionalDep,
   type PublicOperations,
   SERIES_PATTERN,
   s,
 } from '@pimacore/core'
+import { settingGuardApi } from './guard'
 import { parseSetting, SettingsStore } from './store'
 
 const settingKey = s.string({ min: 1, max: 191 })
@@ -17,16 +19,20 @@ export function seriesSequence(series: string): string {
 export const setSetting = defineCommand({
   name: 'settings.set',
   permission: 'settings.write',
-  description: 'Store a JSON value under a key for this tenant.',
+  description:
+    'Store a JSON value under a key for this tenant. A module that owns a key may refuse a value it cannot accept.',
   input: s.object({ key: settingKey, value: s.json() }),
   async handler(cx, input): Promise<void> {
     const json = JSON.stringify(input.value)
     const store = await SettingsStore.open(cx.runtime, cx.ctx)
-    const existing = await store.get(input.key)
+    const guard = optionalDep(cx.runtime, settingGuardApi)
+    const current = await guard?.lock?.(cx.ctx, input.key)
+    const existing = await store.get(input.key, current)
     if (existing?.value_json === json) {
       cx.unchanged('value already set')
       return
     }
+    await guard?.check(cx.ctx, input.key, input.value)
     await store.put(
       input.key,
       json,

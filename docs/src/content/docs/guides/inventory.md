@@ -1,6 +1,6 @@
 ---
 title: Inventory
-description: Stock by location at moving-average cost, posted to the ledger and kept in step with invoices and bills.
+description: Stock by location at moving-average or FIFO cost, posted to the ledger and kept in step with invoices and bills.
 ---
 
 `inventory()` keeps stock of catalog items by location. Each move posts its value to the ledger in the same transaction. When an invoice or bill for a tracked item posts or is voided, stock moves with it.
@@ -38,6 +38,7 @@ await erp.settings.set(ctx, 'inventory.default_location_id', shop.id)
 | `inventory.adjustment_account_id` | Takes count gains and losses |
 | `inventory.purchases_account_id` | Credited when stock is received. For bills, use the account the bill's posting rule debits. |
 | `inventory.default_location_id` | The location invoices and bills move stock from and to |
+| `inventory.costing` | How stock is valued: `moving_average` (the default) or `fifo`. See [Cost](#cost). |
 
 The settings take precedence over `inventory({ accounts: { inventoryAccountId, cogsAccountId, adjustmentAccountId, purchasesAccountId } })`. An item's stock is kept in the currency of its catalog price.
 
@@ -205,7 +206,7 @@ await erp.inventory.count(ctx, {
 
 **Reversals** return stock to the lots it came from, including a lot that has expired since.
 
-**Invoices and bills.** A posted invoice picks its lot items by the rules above, and voiding it puts the stock back into the same lots. A bill cannot receive lot items, because its lines carry no lot: posting one fails with `LOT_REQUIRED`. Receive them with `receive` and keep the item off the bill's lines.
+**Invoices and bills.** A posted invoice picks its lot items by the rules above, and voiding it puts the stock back into the same lots. A bill receives lot items when its lines carry the lot: give the line a `lot` code, and `expiresOn` for an item tracked with expiry. A line for a lot item without a `lot` fails when the bill posts, with `LOT_REQUIRED` and a fix that says to add the lot code (and the expiry date, for items tracked with expiry). Voiding the bill takes the stock back out of its lot.
 
 **Queries.**
 
@@ -219,13 +220,44 @@ await erp.inventory.expiringWithin(ctx, 60, shop.id)
 
 `stockByLot` accepts `itemId`, `locationId` and `lotId`, and leaves out lots with nothing left unless `includeEmpty` is true. `expiringWithin` returns the lots that expire on or before today plus the given days, earliest first; those already expired have `expired: true`.
 
-Lot quantities always add up to the item's quantity at each location. A lot's `value` is its share of the item's value: stock leaves at the item's moving-average cost, shared out across the lots taken in proportion to quantity, so it is not each lot's own purchase cost. `verify` checks that lots, locations and values agree and reports `lot_mismatch` when they do not.
+Lot quantities always add up to the item's quantity at each location, and lot values always add up to the item's value. A lot's `value` is never negative, and a lot with nothing left holds exactly zero. On moving average, stock leaves at the item's moving-average cost and the lots taken give up their share of it in proportion to quantity, so a lot's value is not always its own purchase cost. A lot never gives up more than it holds, and a lot that empties gives up everything it holds. Any difference moves to the item's other lots, so the lots still add up. On FIFO, a lot gives up its own value (see [Cost](#cost)). `verify` checks that lots, locations and values agree and reports `lot_mismatch`, `lot_value_negative` and `lot_value_without_stock` when they do not.
 
 ## Cost
+
+A tenant values its stock by one of two methods, chosen with the `inventory.costing` setting: `moving_average`, the default, or `fifo`.
+
+```ts
+await erp.settings.set(ctx, 'inventory.costing', 'fifo')
+```
+
+The method can be changed only while the tenant has no stock moves. After the first move, changing it fails with `COSTING_LOCKED`, because the moves already recorded were valued by the old method. Saying again the method already in use is always fine. Any other value fails with `INVALID_INPUT`.
+
+### Moving average
 
 Cost is the moving average across all locations: the item's total value divided by its total quantity. A receipt at a different price changes the average; an issue leaves it unchanged. Issuing the last of an item takes all of its remaining value, so an empty item is never left with value.
 
 A count that finds stock of an item with none on hand has no average to value it at, so give `unitCost` on that line.
+
+### FIFO
+
+Under FIFO every receipt is a cost layer, and an issue takes from the oldest layers first. The cost of an issue is what those layers held, so it can differ from the average:
+
+```ts
+// 10 received at 100, 10 at 130, 10 at 170
+const sold = await erp.inventory.issue(ctx, {
+  locationId: shop.id,
+  lines: [{ itemId: router.id, quantity: '25' }],
+  idempotencyKey: 'sale-1',
+})
+sold.lines.map((line) => [line.quantity, line.value.amount])
+// [['-10', -1000n], ['-10', -1300n], ['-5', -850n]]: the journal posts 3,150
+```
+
+- **Layers.** For an item tracked by lot, the layer is the lot, and a receipt into an existing lot code adds to that layer. An item without lots keeps a hidden layer for each receipt, which `stockByLot` never lists. Layers are ordered by the date of the receipt, then by when it was recorded, so a receipt dated earlier is an older layer. For items with lots, the pick rules in [Lots and expiry](#lots-and-expiry) decide which layers go first, and the cost follows the lots taken.
+- **Value.** The item's value is the sum of its layers. Each layer keeps its own value, and a layer you take part of gives up its value in proportion to the quantity taken, rounded half up to a minor unit. The layer keeps the rest, so no minor unit is lost: what was issued plus what remains is always what was received, and the last of a layer takes everything it holds.
+- **Transfers** carry each layer's value with it to the other location. They post nothing.
+- **Counts** that find stock short take it from the oldest layers. Stock found becomes a new layer at the item's average cost, or at `unitCost` when the item has none on hand.
+- **Reversals** put stock back into the layers it left, at the value it left with, so the next issue costs what the first would have. Reversing a receipt takes stock from its own layer, so it fails with `INSUFFICIENT_STOCK` once part of that layer has been sold.
 
 ```ts
 const [item] = await erp.inventory.items(ctx, [router.id])
@@ -243,7 +275,7 @@ Stock follows documents with tracked items, inside the transaction that posts or
 
 - **A posted invoice** issues its tracked lines from the default location and books their cost to cost of goods sold.
 - **A posted bill** receives its tracked lines at their net amounts and credits the purchases account. When that is the account the bill's posting rule debited, the stock's cost moves from purchases into inventory, and cost of sales picks it up when the stock is sold.
-- **A voided invoice** returns the stock at the value it left with. **A voided bill** takes the stock back out at the current average cost. Both are dated on the void's reversal date.
+- **A voided invoice** returns the stock at the value it left with. **A voided bill** takes the stock back out, at the current average cost on moving average, or from the layers the bill created on FIFO. Both are dated on the void's reversal date.
 
 Lines without an item, or with an untracked item such as a service, are left alone. A void that would take out stock which has already been sold fails with `INSUFFICIENT_STOCK`. Pass `inventory({ fromDocuments: false })` to move stock only through your own calls.
 
@@ -259,7 +291,7 @@ await erp.inventory.moves(ctx, { sourceType: 'document', sourceId: invoice.id })
 await erp.inventory.reverse(ctx, move.id, { reason: 'Entered against the wrong job', occurredOn: '2026-07-13' })
 ```
 
-Stock that came in leaves at the current average cost. Stock that went out returns at the value it left with. A transfer moves back. A move is reversed once; reversing it again fails with `CONFLICT`.
+Stock that came in leaves at the current average cost (on FIFO, from its own layers). Stock that went out returns at the value it left with. A transfer moves back. A move is reversed once; reversing it again fails with `CONFLICT`.
 
 ## Checking
 

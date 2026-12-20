@@ -17,7 +17,7 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/catalog` | `catalog()`: items and prices |
 | `@pimacore/documents` | `documents()`: invoices and bills, tax codes, posting rules, numbering, approval, void, due dates, aging |
 | `@pimacore/payments` | `payments()`: receipts and payments, allocation against documents |
-| `@pimacore/inventory` | `inventory()`: stock by location at moving-average cost; receipts, issues, transfers, counts and reversals posted to the ledger, and stock that follows invoices and bills |
+| `@pimacore/inventory` | `inventory()`: stock by location at moving-average or FIFO cost; receipts, issues, transfers, counts and reversals posted to the ledger, and stock that follows invoices and bills |
 | `@pimacore/approvals` | `approvals()`: rules, thresholds, requests, maker-checker decisions |
 | `@pimacore/settings` | `settings()`: typed tenant settings |
 | `@pimacore/http` | `createHttpHandler`: every public operation over HTTP on web-standard `Request`/`Response`, with an OpenAPI 3.1 document |

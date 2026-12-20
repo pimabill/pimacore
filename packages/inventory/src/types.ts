@@ -8,6 +8,13 @@ export type MoveKind = 'receipt' | 'issue' | 'transfer' | 'count' | 'reversal'
  */
 export type Tracking = 'none' | 'lot' | 'lot_expiry'
 
+/**
+ * How a tenant values stock, chosen with the `inventory.costing` setting
+ * before its first move: `moving_average` (the default) costs every issue at
+ * the item's average, `fifo` costs it from the oldest receipts first.
+ */
+export type Costing = 'moving_average' | 'fifo'
+
 /** Which lot an issue or transfer takes first: earliest expiry (`fefo`) or oldest receipt (`fifo`). */
 export type PickStrategy = 'fefo' | 'fifo'
 
@@ -30,9 +37,9 @@ export interface StockItem {
   readonly tracking: Tracking
   /** Exact decimal string. */
   readonly quantity: string
-  /** Value at moving-average cost. */
+  /** Value at the tenant's costing method: the moving average, or the sum of the FIFO layers. */
   readonly value: Money
-  /** `value / quantity`, rounded half-up to minor units; zero when out of stock. */
+  /** `value / quantity`, rounded half-up to minor units; zero when out of stock. Under FIFO, the average of the layers still on hand. */
   readonly averageCost: Money
 }
 
@@ -46,7 +53,11 @@ export interface StockLevel {
 export interface MoveLine {
   readonly itemId: string
   readonly locationId: string
-  /** The lot the line took stock from or put it into; null for items without lots. */
+  /**
+   * The lot the line took stock from or put it into; null for items without
+   * lots. Under FIFO, an item without lots shows the id of the hidden cost
+   * layer the line used.
+   */
   readonly lotId: string | null
   /** Signed: positive into the location, negative out of it. */
   readonly quantity: string
@@ -202,7 +213,7 @@ export interface LotStock {
   readonly locationId: string
   /** Exact decimal string. */
   readonly quantity: string
-  /** The lot's share of the item's value. */
+  /** The lot's share of the item's value; never negative, and zero for a lot with nothing left. */
   readonly value: Money
   /** True when `expiresOn` is before today. */
   readonly expired: boolean
@@ -240,6 +251,8 @@ export interface InventoryIssue {
     | 'value_mismatch'
     | 'value_without_stock'
     | 'lot_mismatch'
+    | 'lot_value_negative'
+    | 'lot_value_without_stock'
     | 'ledger_mismatch'
   readonly entityId: string
   readonly message: string

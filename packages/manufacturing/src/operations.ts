@@ -1,4 +1,4 @@
-import { type CatalogInternal, catalogApi } from '@pimacore/catalog'
+import { catalogApi } from '@pimacore/catalog'
 import {
   type CommandContext,
   defineCommand,
@@ -12,6 +12,7 @@ import {
   useDeps,
 } from '@pimacore/core'
 import { toBigIntValue, toBoolValue } from '@pimacore/storage'
+import { goods } from './goods'
 import { BomGraph, cycleError, notFoundBom } from './graph'
 import { fromMicro, toMicro } from './quantity'
 import { type BomLineRow, type BomRow, ManufacturingStore, rowToBom } from './store'
@@ -27,19 +28,6 @@ const lineInput = s.object({
   unit: s.string({ min: 1, max: 32 }).optional(),
   scrapPercent: s.decimal({ nonNegative: true }).optional(),
 })
-
-/** An item that can be made or used up: goods, never a service. */
-async function goods(catalog: CatalogInternal, cx: CommandContext, itemId: string, what: string) {
-  const item = await catalog.get(cx.ctx, itemId)
-  if (item.kind === 'service') {
-    throw invalidInput(
-      `${item.code} is a service, and a bill of materials ${what} goods only.`,
-      { itemId: item.id, kind: item.kind },
-      'Use a goods item, or change its kind with catalog.item.update first.',
-    )
-  }
-  return item
-}
 
 async function refuseCycle(
   cx: CommandContext,

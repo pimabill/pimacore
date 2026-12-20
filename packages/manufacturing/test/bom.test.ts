@@ -1,3 +1,4 @@
+import { Money } from '@pimacore/core'
 import {
   engineUrls,
   openMysql,
@@ -192,6 +193,36 @@ const scenarios: Record<string, Scenario> = {
       code: 'BOM_CYCLE',
     })
     expect((await erp.manufacturing.getBom(ctx, yeastUsesBox.id)).active).toBe(false)
+  },
+
+  'explodes a deep recipe that reuses sub-assemblies at once': async (erp, b) => {
+    // 25 levels, each making one unit from two of the level below: 2^25 units of flour at the bottom.
+    let below = b.flour
+    let top = b.flour
+    for (let level = 1; level <= 25; level++) {
+      top = (
+        await erp.catalog.create(ctx, {
+          code: `LEVEL-${level}`,
+          name: `Level ${level}`,
+          unit: 'unit',
+          unitPrice: Money.of(1_000n, 'UGX'),
+          kind: 'goods',
+        })
+      ).id
+      await erp.manufacturing.createBom(ctx, {
+        itemId: top,
+        lines: [
+          { componentItemId: below, quantity: '1' },
+          { componentItemId: below, quantity: '1' },
+        ],
+        activate: true,
+      })
+      below = top
+    }
+    const started = performance.now()
+    const result = await erp.manufacturing.explodeBom(ctx, top, '3')
+    expect(performance.now() - started).toBeLessThan(500)
+    expect(result.components).toEqual([{ itemId: b.flour, quantity: String(3 * 2 ** 25) }])
   },
 
   'keeps one active version per item': async (erp, b) => {

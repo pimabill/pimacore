@@ -89,17 +89,23 @@ export class BomGraph {
   ): Promise<{ bomId: string; components: RawNeed[] } | undefined> {
     const top = await this.recipe(itemId)
     if (top === undefined) return undefined
-    const totals = new Map<string, Fraction>()
-    const expand = async (
+    // What one micro-unit of an item needs of each raw component, as exact fractions. An item
+    // is worked out once, however many times it is used, so deep recipes stay fast.
+    const perUnit = new Map<string, ReadonlyMap<string, Fraction>>()
+    const work = async (
       recipe: Recipe,
-      need: Fraction,
       path: readonly string[],
-    ): Promise<void> => {
+    ): Promise<ReadonlyMap<string, Fraction>> => {
+      const sums = new Map<string, Fraction>()
+      const addTo = (component: string, amount: Fraction) => {
+        const sum = sums.get(component)
+        sums.set(component, sum === undefined ? amount : add(sum, amount))
+      }
       for (const edge of recipe.edges) {
-        // need × line ÷ output × (100 + scrap) ÷ 100, all in integers; nothing is rounded here.
+        // line × (100 + scrap) ÷ 100 ÷ output, all in integers; nothing is rounded here.
         const line = fraction(
-          need.n * edge.baseMicro * (PERCENT + edge.scrapMicro),
-          need.d * recipe.outputMicro * PERCENT,
+          edge.baseMicro * (PERCENT + edge.scrapMicro),
+          recipe.outputMicro * PERCENT,
         )
         if (path.includes(edge.itemId)) {
           throw new ErpError({
@@ -111,23 +117,55 @@ export class BomGraph {
         }
         const child = await this.recipe(edge.itemId)
         if (child === undefined) {
-          const sum = totals.get(edge.itemId)
-          totals.set(edge.itemId, sum === undefined ? line : add(sum, line))
-        } else {
-          await expand(child, line, [...path, edge.itemId])
+          addTo(edge.itemId, line)
+          continue
         }
+        let below = perUnit.get(edge.itemId)
+        if (below === undefined) {
+          below = await work(child, [...path, edge.itemId])
+          perUnit.set(edge.itemId, below)
+        }
+        for (const [component, amount] of below) addTo(component, multiply(amount, line))
       }
+      return sums
     }
-    await expand(top, fraction(quantityMicro, 1n), [itemId])
-    const components = [...totals.entries()]
+    const raw = await work(top, [itemId])
+    const components = [...raw.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([component, sum]) => ({
+      .map(([component, per]) => ({
         itemId: component,
-        // Up to the next millionth: never plan less than the recipe needs.
-        quantity: fromMicro((sum.n + sum.d - 1n) / sum.d),
+        quantity: fromMicro(ceilDiv(quantityMicro * per.n, per.d)),
       }))
     return { bomId: top.bomId, components }
   }
+}
+
+/** Up to the next millionth: never plan less than the recipe needs. */
+function ceilDiv(n: bigint, d: bigint): bigint {
+  return (n + d - 1n) / d
+}
+
+/**
+ * What a recipe's own lines need of each component for `quantityMicro` of its
+ * output, one level deep: sub-assemblies stay as they are, to be taken from
+ * stock. Each component is rounded up to the next millionth once, at the end.
+ */
+export function directNeeds(recipe: DirectRecipe, quantityMicro: bigint): Map<string, bigint> {
+  const sums = new Map<string, Fraction>()
+  for (const line of recipe.lines) {
+    const need = fraction(
+      quantityMicro * line.baseMicro * (PERCENT + line.scrapMicro),
+      recipe.outputMicro * PERCENT,
+    )
+    const sum = sums.get(line.itemId)
+    sums.set(line.itemId, sum === undefined ? need : add(sum, need))
+  }
+  return new Map([...sums].map(([itemId, sum]) => [itemId, ceilDiv(sum.n, sum.d)]))
+}
+
+export interface DirectRecipe {
+  readonly outputMicro: bigint
+  readonly lines: readonly { itemId: string; baseMicro: bigint; scrapMicro: bigint }[]
 }
 
 interface Fraction {
@@ -145,6 +183,10 @@ function gcd(a: bigint, b: bigint): bigint {
 function fraction(n: bigint, d: bigint): Fraction {
   const g = gcd(n, d)
   return g <= 1n ? { n, d } : { n: n / g, d: d / g }
+}
+
+function multiply(a: Fraction, b: Fraction): Fraction {
+  return fraction(a.n * b.n, a.d * b.d)
 }
 
 function add(a: Fraction, b: Fraction): Fraction {

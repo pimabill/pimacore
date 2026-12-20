@@ -10,8 +10,27 @@ import {
   manufacturingDeps,
   manufacturingQueries,
 } from './operations'
+import {
+  completeProduction,
+  getProductionOrder,
+  listProductionOrders,
+  planProduction,
+  productionCommands,
+  productionQueries,
+  reverseProduction,
+} from './production'
 import { manufacturingTables } from './schema'
-import type { Bom, CreateBomInput, Explosion, ListBomsFilter } from './types'
+import type {
+  Bom,
+  CompleteProductionInput,
+  CreateBomInput,
+  Explosion,
+  ListBomsFilter,
+  ListProductionOrdersFilter,
+  PlanProductionInput,
+  ProductionOrder,
+  ReverseProductionInput,
+} from './types'
 
 /** Multi-level bills of materials. Every method runs a command or query. */
 export interface ManufacturingService {
@@ -23,6 +42,17 @@ export interface ManufacturingService {
   boms(ctx: Ctx, filter?: ListBomsFilter): Promise<Bom[]>
   /** Raw needs, in base units with scrap applied and sub-assemblies expanded, for `quantity` of an item. */
   explodeBom(ctx: Ctx, itemId: string, quantity: string): Promise<Explosion>
+  /** Plan a run of an item's recipe. The recipe version is fixed now. Idempotent on `idempotencyKey`. */
+  planProduction(ctx: Ctx, input: PlanProductionInput): Promise<ProductionOrder>
+  /**
+   * Take the components out and bring the finished goods in, in one step, at the components' cost plus
+   * overhead over the good quantity. Work in progress nets to zero. Idempotent on `idempotencyKey`.
+   */
+  completeProduction(ctx: Ctx, input: CompleteProductionInput): Promise<ProductionOrder>
+  /** Undo a completed order: goods out, components back. Idempotent on `idempotencyKey`. */
+  reverseProduction(ctx: Ctx, input: ReverseProductionInput): Promise<ProductionOrder>
+  productionOrder(ctx: Ctx, orderId: string): Promise<ProductionOrder>
+  productionOrders(ctx: Ctx, filter?: ListProductionOrdersFilter): Promise<ProductionOrder[]>
 }
 
 export function manufacturing(): ModuleManifest<{
@@ -41,12 +71,23 @@ export function manufacturing(): ModuleManifest<{
         getBom: (ctx, bomId) => runtime.run(getBom, ctx, { bomId }),
         boms: (ctx, filter = {}) => runtime.run(listBoms, ctx, filter),
         explodeBom: (ctx, itemId, quantity) => runtime.run(explodeBom, ctx, { itemId, quantity }),
+        planProduction: (ctx, input) => runtime.run(planProduction, ctx, input),
+        completeProduction: (ctx, input) => runtime.run(completeProduction, ctx, input),
+        reverseProduction: (ctx, input) => runtime.run(reverseProduction, ctx, input),
+        productionOrder: (ctx, orderId) => runtime.run(getProductionOrder, ctx, { orderId }),
+        productionOrders: (ctx, filter = {}) => runtime.run(listProductionOrders, ctx, filter),
       }),
     },
-    commands: manufacturingCommands,
-    queries: manufacturingQueries,
-    emits: ['manufacturing.bom.created', 'manufacturing.bom.activated'],
+    commands: [...manufacturingCommands, ...productionCommands],
+    queries: [...manufacturingQueries, ...productionQueries],
+    emits: [
+      'manufacturing.bom.created',
+      'manufacturing.bom.activated',
+      'manufacturing.order.planned',
+      'manufacturing.order.completed',
+      'manufacturing.order.reversed',
+    ],
     listensTo: [],
-    permissions: ['manufacturing.read', 'manufacturing.write'],
+    permissions: ['manufacturing.read', 'manufacturing.write', 'manufacturing.produce'],
   })
 }

@@ -1,6 +1,13 @@
-import { type Ctx, defineModule, type ModuleManifest, type ModuleRuntime } from '@pimacore/core'
+import {
+  type Ctx,
+  defineModule,
+  type ModuleManifest,
+  type ModuleRuntime,
+  provide,
+} from '@pimacore/core'
 import { documentsApi } from '@pimacore/documents'
 import { addColumnMigration, tableMigrations } from '@pimacore/storage'
+import { type InventoryInternal, inventoryApi } from './internal'
 import {
   costingGuard,
   createLocation,
@@ -75,7 +82,7 @@ export interface InventoryService {
 export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<{
   inventory: (runtime: ModuleRuntime) => InventoryService
 }> {
-  const { receive, issue, transfer, count, reverse, verify, handlers } =
+  const { receive, issue, transfer, count, reverse, verify, internal, handlers } =
     inventoryOperations(options)
   const fromDocuments = options.fromDocuments !== false
   return defineModule({
@@ -93,7 +100,11 @@ export function inventory(options: InventoryModuleOptions = {}): ModuleManifest<
       ...inventoryLotAddedColumns.map(({ table, column }) => addColumnMigration(table, column)),
       ...tableMigrations(inventoryCostingLockTable),
     ],
-    provides: [itemUnitUsage, costingGuard],
+    provides: [
+      itemUnitUsage,
+      costingGuard,
+      provide(inventoryApi, (): InventoryInternal => internal),
+    ],
     services: {
       inventory: (runtime: ModuleRuntime): InventoryService => ({
         createLocation: (ctx, input) => runtime.run(createLocation, ctx, input),

@@ -659,6 +659,15 @@ importers:
       '@pimacore/core':
         specifier: workspace:*
         version: link:../core
+      '@pimacore/inventory':
+        specifier: workspace:*
+        version: link:../inventory
+      '@pimacore/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@pimacore/settings':
+        specifier: workspace:*
+        version: link:../settings
       '@pimacore/storage':
         specifier: workspace:*
         version: link:../storage

@@ -15,6 +15,13 @@ export {
   LOT_UNKNOWN,
   TRACKING_LOCKED,
 } from './engine'
+export {
+  type InventoryInternal,
+  inventoryApi,
+  type LotExpiry,
+  type SourcedIssue,
+  type SourcedReceipt,
+} from './internal'
 export * from './operations'
 export { QUANTITY_SCALE } from './quantity'
 export * from './schema'

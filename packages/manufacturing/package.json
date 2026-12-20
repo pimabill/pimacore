@@ -57,7 +57,10 @@
     "@pimacore/core": "workspace:*",
     "@pimacore/storage": "workspace:*",
     "@pimacore/audit": "workspace:*",
-    "@pimacore/catalog": "workspace:*"
+    "@pimacore/catalog": "workspace:*",
+    "@pimacore/inventory": "workspace:*",
+    "@pimacore/ledger": "workspace:*",
+    "@pimacore/settings": "workspace:*"
   },
   "publishConfig": {
     "access": "public"

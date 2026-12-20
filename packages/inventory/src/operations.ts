@@ -32,6 +32,7 @@ import {
   reversalIntents,
   TRACKING_LOCKED,
 } from './engine'
+import type { InventoryInternal } from './internal'
 import { fromMicro, toMicro } from './quantity'
 import {
   InventoryStore,
@@ -641,6 +642,97 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     },
   })
 
+  const internal: InventoryInternal = {
+    async issue(cx, input) {
+      if (input.lines.length === 0) throw invalidInput('An issue needs at least one line.')
+      return applyMove(cx, {
+        kind: 'issue',
+        locationId: input.locationId,
+        toLocationId: null,
+        occurredOn: input.occurredOn ?? today(cx),
+        reference: optionalText(input.reference),
+        source: input.source,
+        reversesMoveId: null,
+        idempotencyKey: input.idempotencyKey,
+        request: { op: 'issue_for', ...input },
+        intents: await Promise.all(
+          input.lines.map(async (entry, index): Promise<Intent> => {
+            const { micro, entered, pick } = await outQuantity(cx, entry, `lines[${index}]`)
+            return {
+              op: 'out',
+              itemId: entry.itemId,
+              locationId: input.locationId,
+              quantity: micro,
+              ...(entered === undefined ? {} : { entered }),
+              ...(pick === undefined ? {} : { pick }),
+            }
+          }),
+        ),
+        counterAccount: async () => input.debitAccountId,
+        inventoryAccount: () => account(cx, 'inventory'),
+        memo: `Stock issued${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
+      })
+    },
+    async receive(cx, input) {
+      if (input.lines.length === 0) throw invalidInput('A receipt needs at least one line.')
+      const intents: Intent[] = []
+      for (const [index, entry] of input.lines.entries()) {
+        if (entry.value.amount < 0n) {
+          throw invalidInput('A line’s value cannot be negative.', {
+            path: `lines[${index}].value`,
+          })
+        }
+        const lot = lotRef(entry, `lines[${index}]`)
+        intents.push({
+          op: 'in',
+          itemId: entry.itemId,
+          locationId: input.locationId,
+          quantity: toMicro(entry.quantity, `lines[${index}].quantity`),
+          value: entry.value.amount,
+          ...(lot === undefined ? {} : { lot }),
+        })
+      }
+      await checkCurrencies(
+        cx,
+        input.lines.map((entry) => ({ itemId: entry.itemId, currency: entry.value.currency })),
+      )
+      return applyMove(cx, {
+        kind: 'receipt',
+        locationId: input.locationId,
+        toLocationId: null,
+        occurredOn: input.occurredOn ?? today(cx),
+        reference: optionalText(input.reference),
+        source: input.source,
+        reversesMoveId: null,
+        idempotencyKey: input.idempotencyKey,
+        request: { op: 'receive_for', ...input },
+        intents,
+        counterAccount: async () => input.creditAccountId,
+        inventoryAccount: () => account(cx, 'inventory'),
+        memo: `Stock received${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
+      })
+    },
+    reverse: (cx, moveId, input) =>
+      reverseMove(cx, account, {
+        moveId,
+        occurredOn: input.occurredOn ?? today(cx),
+        reason: input.reason,
+        idempotencyKey: input.idempotencyKey,
+      }),
+    async items(cx, itemIds) {
+      const store = await InventoryStore.open(cx.runtime, cx.ctx)
+      return (await store.items([...itemIds])).map(rowToStockItem)
+    },
+    async lotExpiries(cx, lotIds) {
+      const store = await InventoryStore.open(cx.runtime, cx.ctx)
+      return (await store.lots([...new Set(lotIds)])).map((lot) => ({
+        lotId: lot.id,
+        itemId: lot.item_id,
+        expiresOn: lot.expires_on,
+      }))
+    },
+  }
+
   const handlers: Record<string, EventHandler> = {
     'document.posted': async (cx, event) => {
       const documents = optionalDep(cx.runtime, documentsApi)
@@ -922,7 +1014,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     },
   })
 
-  return { receive, issue, transfer, count, reverse, verify, handlers }
+  return { receive, issue, transfer, count, reverse, verify, internal, handlers }
 }
 
 async function checkCurrencies(

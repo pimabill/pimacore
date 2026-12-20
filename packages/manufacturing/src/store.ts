@@ -18,7 +18,7 @@ import {
   toNullableIso,
   toNullableString,
 } from '@pimacore/storage'
-import type { Bom, BomLine } from './types'
+import type { Bom, BomLine, ProductionOrder, ProductionStatus } from './types'
 
 /** Typed access to the manufacturing tables for one tenant. Not part of the public API. */
 
@@ -44,10 +44,37 @@ export interface BomLineRow {
   scrap_percent: string
 }
 
+export interface ProductionOrderRow {
+  tenant_id: string
+  id: string
+  number: string
+  bom_id: string
+  item_id: string
+  location_id: string
+  planned_quantity: string
+  status: string
+  produced_quantity: string
+  waste_quantity: string
+  overhead_minor: bigint
+  currency: string | null
+  lot_code: string | null
+  completed_on: string | null
+  issue_move_id: string | null
+  receipt_move_id: string | null
+  overhead_journal_id: string | null
+  waste_journal_id: string | null
+  idempotency_key: string
+  completion_key: string | null
+  reversal_key: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface ManufacturingDatabase {
   mfg_bom_lock: { tenant_id: string }
   mfg_bom: BomRow
   mfg_bom_line: BomLineRow
+  mfg_production_order: ProductionOrderRow
 }
 
 export function rowToBom(row: BomRow, lines: readonly BomLineRow[]): Bom {
@@ -70,6 +97,28 @@ export function rowToBom(row: BomRow, lines: readonly BomLineRow[]): Bom {
           scrapPercent: line.scrap_percent,
         }),
       ),
+  }
+}
+
+export function rowToOrder(row: ProductionOrderRow): ProductionOrder {
+  return {
+    id: row.id,
+    number: row.number,
+    bomId: row.bom_id,
+    itemId: row.item_id,
+    locationId: row.location_id,
+    plannedQuantity: row.planned_quantity,
+    status: row.status as ProductionStatus,
+    producedQuantity: row.produced_quantity,
+    wasteQuantity: row.waste_quantity,
+    overheadMinor: toBigIntValue(row.overhead_minor).toString(),
+    currency: toNullableString(row.currency),
+    lotCode: toNullableString(row.lot_code),
+    completedOn: toNullableString(row.completed_on),
+    issueMoveId: toNullableString(row.issue_move_id),
+    receiptMoveId: toNullableString(row.receipt_move_id),
+    createdAt: toNullableIso(row.created_at) ?? row.created_at,
+    updatedAt: toNullableIso(row.updated_at) ?? row.updated_at,
   }
 }
 
@@ -183,5 +232,44 @@ export class ManufacturingStore {
 
   async setActive(bomId: string, active: boolean): Promise<void> {
     await this.table('mfg_bom').update().set({ active }).where('id', '=', bomId).execute()
+  }
+
+  async order(orderId: string, lock = false): Promise<ProductionOrderRow> {
+    const query = this.table('mfg_production_order').select().where('id', '=', orderId)
+    const row = await (lock ? exclusiveLock(query, this.engine) : query).executeTakeFirst()
+    if (row === undefined) {
+      throw new ErpError({
+        code: knownErrorCodes.NOT_FOUND,
+        message: `Production order ${orderId} does not exist for this tenant.`,
+        fix: 'Plan it with manufacturing.order.plan, or correct the id.',
+        details: { orderId },
+      })
+    }
+    return row
+  }
+
+  async orderByKey(key: string): Promise<ProductionOrderRow | undefined> {
+    return this.table('mfg_production_order')
+      .select()
+      .where('idempotency_key', '=', key)
+      .executeTakeFirst()
+  }
+
+  async orders(filter: { itemId?: string; status?: string }): Promise<ProductionOrderRow[]> {
+    let query = this.table('mfg_production_order').select()
+    if (filter.itemId !== undefined) query = query.where('item_id', '=', filter.itemId)
+    if (filter.status !== undefined) query = query.where('status', '=', filter.status)
+    return query.orderBy('number', 'asc').execute()
+  }
+
+  /** False when another transaction already used this number or idempotency key. */
+  async insertOrder(row: ProductionOrderRow): Promise<boolean> {
+    return insertToleratingUnique(this.executor, this.runtime.dialect, async () => {
+      await this.table('mfg_production_order').insert(row)
+    })
+  }
+
+  async updateOrder(orderId: string, patch: Partial<ProductionOrderRow>): Promise<void> {
+    await this.table('mfg_production_order').update().set(patch).where('id', '=', orderId).execute()
   }
 }

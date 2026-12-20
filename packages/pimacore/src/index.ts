@@ -43,6 +43,8 @@ export type * from '@pimacore/inventory'
 export { INSUFFICIENT_STOCK, inventory } from '@pimacore/inventory'
 export type * from '@pimacore/ledger'
 export { ledger } from '@pimacore/ledger'
+export type * from '@pimacore/manufacturing'
+export { BOM_CYCLE, manufacturing } from '@pimacore/manufacturing'
 export type * from '@pimacore/parties'
 export { parties } from '@pimacore/parties'
 export type * from '@pimacore/payments'
@@ -84,6 +86,7 @@ export type PimaCoreOperations = import('@pimacore/approvals').ApprovalsOperatio
   import('@pimacore/fields').FieldsOperations &
   import('@pimacore/inventory').InventoryOperations &
   import('@pimacore/ledger').LedgerOperations &
+  import('@pimacore/manufacturing').ManufacturingOperations &
   import('@pimacore/parties').PartiesOperations &
   import('@pimacore/payments').PaymentsOperations &
   import('@pimacore/settings').SettingsOperations

@@ -281,6 +281,22 @@
       "trialBalance: object",
       "verifyLedger: object"
     ],
+    "@pimacore/manufacturing": [
+      "BOM_CYCLE: string",
+      "activateBom: object",
+      "createBom: object",
+      "explodeBom: object",
+      "getBom: object",
+      "listBoms: object",
+      "manufacturing: function",
+      "manufacturingCommands: object",
+      "manufacturingDeps: object",
+      "manufacturingQueries: object",
+      "manufacturingTables: object",
+      "mfgBomLineTable: object",
+      "mfgBomLockTable: object",
+      "mfgBomTable: object"
+    ],
     "@pimacore/parties": [
       "PARTY_KINDS: object",
       "PARTY_ROLES: object",
@@ -318,6 +334,7 @@
       "verifyPayments: object"
     ],
     "pimacore": [
+      "BOM_CYCLE: string",
       "CurrencyRegistry: function",
       "DEFAULT_TENANT: string",
       "ErpError: function",
@@ -360,6 +377,7 @@
       "kernelMigrations: function",
       "knownErrorCodes: object",
       "ledger: function",
+      "manufacturing: function",
       "migrationsFromModules: function",
       "mysqlExecutor: function",
       "newId: function",

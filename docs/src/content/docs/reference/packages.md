@@ -18,6 +18,7 @@ All packages are ESM and CommonJS, ship TypeScript types, and version together.
 | `@pimacore/documents` | `documents()`: invoices and bills, tax codes, posting rules, numbering, approval, void, due dates, aging |
 | `@pimacore/payments` | `payments()`: receipts and payments, allocation against documents |
 | `@pimacore/inventory` | `inventory()`: stock by location at moving-average or FIFO cost; receipts, issues, transfers, counts and reversals posted to the ledger, and stock that follows invoices and bills |
+| `@pimacore/manufacturing` | `manufacturing()`: multi-level bills of materials with versions, scrap and units, and exact explosion into raw needs |
 | `@pimacore/approvals` | `approvals()`: rules, thresholds, requests, maker-checker decisions |
 | `@pimacore/settings` | `settings()`: typed tenant settings |
 | `@pimacore/http` | `createHttpHandler`: every public operation over HTTP on web-standard `Request`/`Response`, with an OpenAPI 3.1 document |
@@ -35,4 +36,5 @@ Modules declare what they need, and `createErp` installs them in dependency orde
 | `documents` | `ledger`, `parties`, `approvals`; `catalog` when lines name items |
 | `payments` | `documents`, `ledger`, `parties`; `settings` for configured accounts |
 | `inventory` | `ledger`, `catalog`; `documents` unless `fromDocuments: false`; `settings` for configured accounts and the document location |
+| `manufacturing` | `catalog` |
 | every module | `audit`, which the umbrella always installs |

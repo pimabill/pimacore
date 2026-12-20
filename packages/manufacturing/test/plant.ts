@@ -61,7 +61,15 @@ export interface Plant {
   readonly ctx: Ctx
   readonly location: string
   readonly accounts: Record<
-    'inventory' | 'purchases' | 'adjust' | 'cogs' | 'wip' | 'overhead' | 'waste',
+    | 'inventory'
+    | 'purchases'
+    | 'adjust'
+    | 'cogs'
+    | 'wip'
+    | 'overhead'
+    | 'waste'
+    | 'clearing'
+    | 'shortage',
     string
   >
   readonly items: Record<'flour' | 'yeast' | 'water' | 'dough' | 'loaf' | 'box', string>
@@ -95,12 +103,16 @@ export async function setUpPlant(db: TestDatabase, options: PlantOptions = {}): 
     cogs: await account('5000', 'expense'),
     overhead: await account('2900', 'liability'),
     waste: await account('5300', 'expense'),
+    clearing: await account('2300', 'liability'),
+    shortage: await account('5400', 'expense'),
   }
   await erp.ledger.createPeriod(ctx, { startsOn: '2026-01-01', endsOn: '2026-12-31' })
   await erp.settings.set(ctx, 'inventory.asset_account_id', accounts.inventory)
   await erp.settings.set(ctx, 'inventory.cogs_account_id', accounts.cogs)
   await erp.settings.set(ctx, 'inventory.adjustment_account_id', accounts.adjust)
   await erp.settings.set(ctx, 'inventory.purchases_account_id', accounts.purchases)
+  await erp.settings.set(ctx, 'inventory.shortfall_clearing_account_id', accounts.clearing)
+  await erp.settings.set(ctx, 'inventory.shortage_account_id', accounts.shortage)
   if (options.costing !== undefined) {
     await erp.settings.set(ctx, 'inventory.costing', options.costing)
   }

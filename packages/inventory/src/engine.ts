@@ -9,7 +9,7 @@ import {
   useDeps,
 } from '@pimacore/core'
 import { ledgerApi } from '@pimacore/ledger'
-import { toBigIntValue, toBoolValue } from '@pimacore/storage'
+import { toBigIntValue, toBoolValue, toNullableIso } from '@pimacore/storage'
 import { costingOf, parseCosting } from './costing'
 import { fromMicro } from './quantity'
 import {
@@ -19,8 +19,10 @@ import {
   type MoveLineRow,
   type MoveRow,
   rowToMove,
+  type ShortfallRow,
+  type ShortfallSettlementRow,
 } from './store'
-import type { Move, MoveKind, PickStrategy } from './types'
+import type { Move, MoveKind, PickStrategy, ShortfallPolicy, ShortfallReason } from './types'
 
 /** The code for a movement that would take more stock out of a location than it holds. */
 export const INSUFFICIENT_STOCK = 'INSUFFICIENT_STOCK'
@@ -37,6 +39,13 @@ export const LOT_EXPIRED = 'LOT_EXPIRED'
 export const EXPIRY_REQUIRED = 'EXPIRY_REQUIRED'
 /** A receipt gave an existing lot code another expiry date. */
 export const LOT_EXPIRY_MISMATCH = 'LOT_EXPIRY_MISMATCH'
+
+/** A shortfall the owner wrote off cannot be settled, so the move that made or settled it cannot be undone. */
+export const SHORTFALL_WRITTEN_OFF = 'SHORTFALL_WRITTEN_OFF'
+/** A receipt that settled a shortfall cannot be undone once the sale it settled was undone. */
+export const SHORTFALL_REVERSED = 'SHORTFALL_REVERSED'
+/** Only an open shortfall can be written off. */
+export const SHORTFALL_NOT_OPEN = 'SHORTFALL_NOT_OPEN'
 
 /** What the user typed for a line given in one of the item's units. */
 export interface Entered {
@@ -87,6 +96,8 @@ export type Intent =
       readonly quantity: bigint
       readonly entered?: Entered
       readonly pick?: LotPicking
+      /** What to do when the location holds less than `quantity`. Defaults to `reject`. */
+      readonly shortfall?: ShortfallPolicy
     }
   | {
       readonly op: 'set'
@@ -106,6 +117,8 @@ export type Intent =
       readonly quantity: bigint
       readonly entered?: Entered
       readonly pick?: LotPicking
+      /** With `record`, the part the source cannot give is a shortfall at the source. Defaults to `reject`. */
+      readonly shortfall?: ShortfallPolicy
     }
 
 export interface MoveSpec {
@@ -124,6 +137,13 @@ export interface MoveSpec {
   readonly counterAccount: () => Promise<string>
   /** Resolves the stock asset account; called only when the move changes value. */
   readonly inventoryAccount: () => Promise<string>
+  /** Resolves the shortfall accounts; each is called only when a shortfall moves value through it. */
+  readonly shortfallAccounts: {
+    /** The liability holding the estimate of open shortfalls. */
+    readonly clearing: () => Promise<string>
+    /** Takes the difference between a settled shortfall's estimate and what was received. */
+    readonly cost: () => Promise<string>
+  }
   readonly memo: string
 }
 
@@ -131,6 +151,52 @@ interface ItemState {
   readonly row: ItemRow
   quantity: bigint
   value: bigint
+  /** Per whole base unit, from the last stock to come in; null before any has. */
+  lastCost: bigint | null
+}
+
+/** A shortfall's quantity and value as this move leaves them. */
+interface ShortfallState {
+  readonly row: ShortfallRow
+  quantity: bigint
+  openValue: bigint
+  settledValue: bigint
+  status: string
+  settledAt: string | null
+  dirty: boolean
+}
+
+/** A shortfall this move records. */
+interface NewShortfall {
+  readonly itemId: string
+  readonly locationId: string
+  readonly quantity: bigint
+  readonly reason: ShortfallReason
+  readonly value: bigint
+  readonly unvalued: boolean
+}
+
+/** Part of a shortfall this move settles. */
+interface Settling {
+  readonly shortfall: ShortfallState
+  readonly quantity: bigint
+  readonly estimate: bigint
+  readonly received: bigint
+  readonly lotId: string | null
+}
+
+/** Micro units in one whole base unit. */
+const UNIT = 1_000_000n
+
+/** Cost per whole base unit of `value` for `quantity` micro units, half-up. */
+function unitCostOf(value: bigint, quantity: bigint): bigint {
+  return (value * UNIT * 2n + quantity) / (quantity * 2n)
+}
+
+/** `value` for `part` of `whole`, half-up; all of it when the whole goes. */
+function share(value: bigint, part: bigint, whole: bigint): bigint {
+  if (part === whole) return value
+  return (value * part * 2n + whole) / (whole * 2n)
 }
 
 interface BalanceState {
@@ -149,6 +215,24 @@ function insufficient(
     message: `Location ${locationId} holds ${fromMicro(available)} of item ${itemId}; ${fromMicro(wanted)} is needed.`,
     fix: 'Receive or transfer the stock first, record a count if the books are behind the shelf, or move a smaller quantity.',
     details: { itemId, locationId, wanted: fromMicro(wanted), available: fromMicro(available) },
+  })
+}
+
+function shortfallWrittenOff(row: ShortfallRow, how: 'made' | 'settled'): ErpError {
+  return new ErpError({
+    code: SHORTFALL_WRITTEN_OFF,
+    message: `Shortfall ${row.id} of item ${row.item_id} was written off, so the move that ${how} it cannot be undone.`,
+    fix: 'Leave the move as it is and correct the stock with a count or a new move.',
+    details: { shortfallId: row.id, itemId: row.item_id },
+  })
+}
+
+function shortfallReversed(row: ShortfallRow): ErpError {
+  return new ErpError({
+    code: SHORTFALL_REVERSED,
+    message: `This receipt settled shortfall ${row.id} of item ${row.item_id}, and the sale that made it has been undone, so the receipt cannot be undone.`,
+    fix: 'Leave the receipt as it is. To take the stock out again, record an issue or a count.',
+    details: { shortfallId: row.id, itemId: row.item_id },
   })
 }
 
@@ -434,16 +518,99 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     }
   }
 
+  // Undoing a move also touches the items of the shortfalls it recorded or settled.
+  const intents: Intent[] = [...spec.intents]
+  const undoing = spec.reversesMoveId
+  const itemIds = new Set(intents.map((intent) => intent.itemId))
+  if (undoing !== null) {
+    for (const row of await store.shortfalls({ moveId: undoing })) itemIds.add(row.item_id)
+    for (const settling of await store.settlementsOfMove(undoing)) {
+      itemIds.add((await store.shortfall(settling.shortfall_id)).item_id)
+    }
+  }
+
   // Lock every item the move touches, in id order.
   const items = new Map<string, ItemState>()
-  for (const itemId of [...new Set(spec.intents.map((intent) => intent.itemId))].sort()) {
+  for (const itemId of [...itemIds].sort()) {
     const row = await store.item(itemId, true)
     if (row === undefined) throw notTracked(itemId)
     items.set(itemId, {
       row,
       quantity: toBigIntValue(row.quantity_micro),
       value: toBigIntValue(row.value_minor),
+      lastCost: row.last_unit_cost_minor === null ? null : toBigIntValue(row.last_unit_cost_minor),
     })
+  }
+  const now = cx.runtime.clock.now().toISOString()
+
+  // Shortfalls, under the item locks and in the order they were made.
+  const shortfallStates = new Map<string, ShortfallState>()
+  const stateOfShortfall = (row: ShortfallRow): ShortfallState => {
+    let state = shortfallStates.get(row.id)
+    if (state === undefined) {
+      state = {
+        row,
+        quantity: toBigIntValue(row.quantity_micro),
+        openValue: toBigIntValue(row.open_value_minor),
+        settledValue: toBigIntValue(row.settled_value_minor),
+        status: row.status,
+        settledAt: toNullableIso(row.settled_at),
+        dirty: false,
+      }
+      shortfallStates.set(row.id, state)
+    }
+    return state
+  }
+  // Value the move moves through the shortfall accounts, debit positive.
+  let clearingNet = 0n
+  let costNet = 0n
+  const recorded: NewShortfall[] = []
+  const settlings: Settling[] = []
+  const undone: { shortfall: ShortfallState; kind: 'cancelled' | 'reopened' }[] = []
+  if (undoing !== null) {
+    for (const row of await store.lockedShortfallsOfMove(undoing)) {
+      if (row.status === 'written_off') throw shortfallWrittenOff(row, 'made')
+      const state = stateOfShortfall(row)
+      // The units a later receipt settled were never in stock; they come back at what they were worth.
+      for (const settled of await store.settlementsOfShortfalls([row.id])) {
+        intents.push({
+          op: 'in',
+          itemId: row.item_id,
+          locationId: row.location_id,
+          quantity: toBigIntValue(settled.quantity_micro),
+          value: toBigIntValue(settled.received_value_minor),
+          ...(settled.lot_id === null ? {} : { lot: { id: settled.lot_id } }),
+        })
+      }
+      clearingNet += state.openValue
+      state.quantity = 0n
+      state.openValue = 0n
+      state.status = 'reversed'
+      state.dirty = true
+      undone.push({ shortfall: state, kind: 'cancelled' })
+    }
+    const settledByMove = await store.settlementsOfMove(undoing)
+    const owners = await store.lockedShortfallsById([
+      ...new Set(settledByMove.map((entry) => entry.shortfall_id)),
+    ])
+    for (const entry of settledByMove) {
+      const row = owners.find((candidate) => candidate.id === entry.shortfall_id)
+      if (row === undefined) continue
+      if (row.status === 'reversed') throw shortfallReversed(row)
+      if (row.status === 'written_off') throw shortfallWrittenOff(row, 'settled')
+      const state = stateOfShortfall(row)
+      const estimate = toBigIntValue(entry.estimate_minor)
+      const received = toBigIntValue(entry.received_value_minor)
+      state.quantity += toBigIntValue(entry.quantity_micro)
+      state.openValue += estimate
+      state.settledValue -= received
+      state.status = 'open'
+      state.settledAt = null
+      state.dirty = true
+      clearingNet -= estimate
+      costNet -= received - estimate
+      undone.push({ shortfall: state, kind: 'reopened' })
+    }
   }
   const currencies = new Set([...items.values()].map((state) => state.row.currency))
   if (currencies.size > 1) {
@@ -504,7 +671,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
   // Under FIFO every item keeps cost layers, so its lots are loaded even when it is not tracked by lot.
   const layered = (state: ItemState) => fifo || state.row.tracking !== 'none'
   for (const [itemId, state] of items) {
-    const own = spec.intents.filter((intent) => intent.itemId === itemId)
+    const own = intents.filter((intent) => intent.itemId === itemId)
     if (state.row.tracking === 'none') {
       for (const intent of own) assertNoLots(intent, fifo)
       if (!fifo) continue
@@ -613,21 +780,74 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
    * lots it went to; the item's other lots make it up once the move is done.
    */
   const unsettled = new Map<string, { gap: bigint; lots: Set<LotState> }>()
+  /**
+   * What `short` of an item would have cost, valued as the stock stands now:
+   * at the newest FIFO layer here, else the moving average, else the cost of
+   * the last stock to come in. An item that never had stock has no cost.
+   */
+  const shortValuer = (state: ItemState, itemId: string, locationId: string) => {
+    let basis: { value: bigint; quantity: bigint } | null = null
+    if (fifo) {
+      const layers = [...lotStates.values()].filter(
+        (lotState) =>
+          lotState.itemId === itemId &&
+          lotState.locationId === locationId &&
+          lotState.quantity > 0n,
+      )
+      const newest = layers.sort((a, b) =>
+        compareLots('fifo', lotOf(itemId, b.lotId), lotOf(itemId, a.lotId)),
+      )[0]
+      if (newest !== undefined) basis = { value: newest.value, quantity: newest.quantity }
+    }
+    if (basis === null && state.quantity > 0n)
+      basis = { value: state.value, quantity: state.quantity }
+    const last = state.lastCost
+    return (short: bigint): { value: bigint; unvalued: boolean } => {
+      if (basis !== null)
+        return { value: share(basis.value, short, basis.quantity), unvalued: false }
+      if (last !== null) return { value: share(last * short, 1n, UNIT), unvalued: false }
+      return { value: 0n, unvalued: true }
+    }
+  }
+  const recordShort = (
+    itemId: string,
+    locationId: string,
+    short: bigint,
+    reason: ShortfallReason,
+    valuer: (short: bigint) => { value: bigint; unvalued: boolean },
+  ) => {
+    const { value, unvalued } = valuer(short)
+    recorded.push({ itemId, locationId, quantity: short, reason, value, unvalued })
+    clearingNet -= value
+  }
   const take = async (
     state: ItemState,
     itemId: string,
     locationId: string,
     quantity: bigint,
     entered: Pick<MoveLineRow, 'entered_unit' | 'entered_quantity'>,
+    policy: ShortfallPolicy = 'reject',
   ) => {
     const balance = await balanceOf(itemId, locationId)
-    if (quantity > balance.quantity)
+    if (quantity > balance.quantity && policy !== 'record') {
       throw insufficient(itemId, locationId, quantity, balance.quantity)
-    const value = averageValue(state, quantity)
-    balance.quantity -= quantity
-    state.quantity -= quantity
-    state.value -= value
-    line(itemId, locationId, -quantity, -value, entered)
+    }
+    const valuer = shortValuer(state, itemId, locationId)
+    const taken = quantity > balance.quantity ? balance.quantity : quantity
+    if (taken > 0n) {
+      const value = averageValue(state, taken)
+      balance.quantity -= taken
+      state.quantity -= taken
+      state.value -= value
+      line(
+        itemId,
+        locationId,
+        -taken,
+        -value,
+        taken === quantity ? entered : typed(undefined, true),
+      )
+    }
+    if (taken < quantity) recordShort(itemId, locationId, quantity - taken, 'none_left', valuer)
   }
   const put = async (
     state: ItemState,
@@ -643,6 +863,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     balance.quantity += quantity
     state.quantity += quantity
     state.value += value
+    if (quantity > 0n) state.lastCost = unitCostOf(value, quantity)
     if (lot !== undefined) {
       const lotState = lotStateOf(lot, locationId)
       lotState.quantity += quantity
@@ -657,7 +878,11 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     }
     line(itemId, locationId, quantity, value, entered, lot?.id ?? null)
   }
-  /** Which lots, and how much of each, an issue or transfer of `quantity` takes from a location. */
+  /**
+   * Which lots, and how much of each, an issue or transfer of `quantity` takes
+   * from a location. With `record`, a lot that holds less than asked gives what
+   * it has and the rest is `short`, instead of the move failing.
+   */
   const pickLots = (
     state: ItemState,
     itemId: string,
@@ -665,16 +890,26 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     quantity: bigint,
     pick: LotPicking | undefined,
     entered: Entered | undefined,
-  ): LotPick[] => {
+    policy: ShortfallPolicy = 'reject',
+  ): { picks: LotPick[]; short: bigint; reason: ShortfallReason } => {
     if (pick !== undefined && 'lots' in pick) {
-      return pick.lots.map((entry) => {
+      let short = 0n
+      const named: LotPick[] = []
+      for (const entry of pick.lots) {
         const lot = lotOf(itemId, entry.lotId)
         if (expiredOn(lot, spec.occurredOn)) {
           if (!pick.allowExpired) throw lotExpired(lot, spec.occurredOn)
           expiredTaken.add(lot.id)
         }
-        return { lot, quantity: entry.quantity, entered: entry.entered }
-      })
+        const held = lotStateOf(lot, locationId).quantity
+        if (policy === 'record' && entry.quantity > held) {
+          short += entry.quantity - held
+          if (held > 0n) named.push({ lot, quantity: held, entered: undefined })
+          continue
+        }
+        named.push({ lot, quantity: entry.quantity, entered: entry.entered })
+      }
+      return { picks: named, short, reason: 'none_left' }
     }
     const strategy: PickStrategy =
       pick?.strategy ?? (state.row.tracking === 'lot_expiry' ? 'fefo' : 'fifo')
@@ -686,13 +921,15 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       .filter((lotState) => !expiredOn(lotOf(itemId, lotState.lotId), spec.occurredOn))
       .sort((a, b) => compareLots(strategy, lotOf(itemId, a.lotId), lotOf(itemId, b.lotId)))
     const available = fresh.reduce((sum, lotState) => sum + lotState.quantity, 0n)
-    if (available < quantity) {
-      const held = here.reduce((sum, lotState) => sum + lotState.quantity, 0n)
+    const held = here.reduce((sum, lotState) => sum + lotState.quantity, 0n)
+    const short = available < quantity ? quantity - available : 0n
+    if (short > 0n && policy !== 'record') {
       if (state.row.tracking === 'none') throw insufficient(itemId, locationId, quantity, held)
       throw insufficientInDate(itemId, locationId, quantity, available, held - available)
     }
+    const reason: ShortfallReason = held > available ? 'expired_only' : 'none_left'
     const picks: LotPick[] = []
-    let remaining = quantity
+    let remaining = short > 0n ? available : quantity
     for (const lotState of fresh) {
       if (remaining === 0n) break
       let taken = remaining
@@ -700,11 +937,11 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       picks.push({
         lot: lotOf(itemId, lotState.lotId),
         quantity: taken,
-        entered: picks.length === 0 ? entered : undefined,
+        entered: picks.length === 0 && short === 0n ? entered : undefined,
       })
       remaining -= taken
     }
-    return picks
+    return { picks, short, reason }
   }
   /**
    * Take from specific lots at a location. Under FIFO each lot gives up its
@@ -721,6 +958,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     negativeEntered: boolean,
   ) => {
     const total = picks.reduce((sum, entry) => sum + entry.quantity, 0n)
+    if (total === 0n) return
     const balance = await balanceOf(itemId, locationId)
     if (total > balance.quantity) throw insufficient(itemId, locationId, total, balance.quantity)
     for (const entry of picks) {
@@ -882,47 +1120,114 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     return intent.unitCost.timesDecimal(fromMicro(variance), 'half-up').amount
   }
 
-  for (const intent of spec.intents) {
+  const openLists = new Map<string, ShortfallState[]>()
+  /** The shortfalls waiting for an item at a location, oldest first, as this move leaves them. */
+  const openShortfalls = async (itemId: string, locationId: string): Promise<ShortfallState[]> => {
+    const key = `${itemId}\u0000${locationId}`
+    let list = openLists.get(key)
+    if (list === undefined) {
+      list = (await store.lockedOpenShortfalls(itemId, locationId)).map(stateOfShortfall)
+      openLists.set(key, list)
+    }
+    return list.filter((entry) => entry.status === 'open' && entry.quantity > 0n)
+  }
+  /**
+   * Settle `quantity` of the waiting shortfalls with receipt value `received`,
+   * shared out by quantity. Each clears its share of the estimate; what the
+   * units were worth beyond or below that is cost of sale.
+   */
+  const settleShortfalls = (
+    waiting: readonly ShortfallState[],
+    quantity: bigint,
+    received: bigint,
+    lotId: string | null,
+  ) => {
+    const parts: { state: ShortfallState; quantity: bigint }[] = []
+    let left = quantity
+    for (const state of waiting) {
+      if (left === 0n) break
+      const part = min(state.quantity, left)
+      parts.push({ state, quantity: part })
+      left -= part
+    }
+    const shares = allocate(
+      received,
+      parts.map((part) => part.quantity),
+    )
+    for (const [index, part] of parts.entries()) {
+      const { state } = part
+      const estimate = share(state.openValue, part.quantity, state.quantity)
+      const got = shares[index] ?? 0n
+      state.quantity -= part.quantity
+      state.openValue -= estimate
+      state.settledValue += got
+      if (state.quantity === 0n) {
+        state.status = 'settled'
+        state.settledAt = now
+      }
+      state.dirty = true
+      settlings.push({ shortfall: state, quantity: part.quantity, estimate, received: got, lotId })
+      clearingNet += estimate
+      costNet += got - estimate
+    }
+  }
+
+  for (const intent of intents) {
     const state = items.get(intent.itemId)
     if (state === undefined) throw notTracked(intent.itemId)
     const withLots = layered(state)
     const tracked = state.row.tracking !== 'none'
     switch (intent.op) {
       case 'in': {
+        // A receipt settles the shortfalls waiting for the item here, oldest first, before it is stocked.
+        const waiting =
+          spec.kind === 'receipt' ? await openShortfalls(intent.itemId, intent.locationId) : []
+        let settling = 0n
+        for (const waits of waiting) {
+          if (settling === intent.quantity) break
+          const part = min(waits.quantity, intent.quantity - settling)
+          settling += part
+        }
+        const stocked = intent.quantity - settling
         const lot =
           intent.lot === undefined
-            ? tracked || !fifo
+            ? tracked || !fifo || stocked === 0n
               ? undefined
               : createLot(intent.itemId, null)
             : ((await findLot(intent.itemId, intent.lot)) ?? createLot(intent.itemId, intent.lot))
-        await put(
-          state,
-          intent.itemId,
-          intent.locationId,
-          intent.quantity,
-          intent.value,
-          typed(intent.entered, false),
-          lot,
-          intent.lotValue,
-        )
+        let received = 0n
+        if (settling > 0n) {
+          received = share(intent.value, settling, intent.quantity)
+          settleShortfalls(waiting, settling, received, lot?.id ?? null)
+        }
+        if (stocked > 0n) {
+          await put(
+            state,
+            intent.itemId,
+            intent.locationId,
+            stocked,
+            intent.value - received,
+            settling === 0n ? typed(intent.entered, false) : typed(undefined, false),
+            lot,
+            intent.lotValue,
+          )
+        }
         break
       }
       case 'out':
         if (withLots) {
-          await takeFromLots(
+          const valuer = shortValuer(state, intent.itemId, intent.locationId)
+          const { picks, short, reason } = pickLots(
             state,
             intent.itemId,
             intent.locationId,
-            pickLots(
-              state,
-              intent.itemId,
-              intent.locationId,
-              intent.quantity,
-              intent.pick,
-              intent.entered,
-            ),
-            true,
+            intent.quantity,
+            intent.pick,
+            intent.entered,
+            intent.shortfall,
           )
+          await takeFromLots(state, intent.itemId, intent.locationId, picks, true)
+          if (short > 0n) recordShort(intent.itemId, intent.locationId, short, reason, valuer)
           break
         }
         await take(
@@ -931,41 +1236,65 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
           intent.locationId,
           intent.quantity,
           typed(intent.entered, true),
+          intent.shortfall,
         )
         break
       case 'shift': {
         const from = await balanceOf(intent.itemId, intent.fromLocationId)
-        if (intent.quantity > from.quantity) {
+        const record = intent.shortfall === 'record'
+        if (intent.quantity > from.quantity && !record) {
           throw insufficient(intent.itemId, intent.fromLocationId, intent.quantity, from.quantity)
         }
+        const valuer = shortValuer(state, intent.itemId, intent.fromLocationId)
         const to = await balanceOf(intent.itemId, intent.toLocationId)
-        from.quantity -= intent.quantity
-        to.quantity += intent.quantity
         if (!withLots) {
-          line(
-            intent.itemId,
-            intent.fromLocationId,
-            -intent.quantity,
-            0n,
-            typed(intent.entered, true),
-          )
-          line(
-            intent.itemId,
-            intent.toLocationId,
-            intent.quantity,
-            0n,
-            typed(intent.entered, false),
-          )
+          const moved = min(intent.quantity, from.quantity)
+          from.quantity -= moved
+          to.quantity += moved
+          if (moved > 0n) {
+            const same = moved === intent.quantity
+            line(
+              intent.itemId,
+              intent.fromLocationId,
+              -moved,
+              0n,
+              typed(same ? intent.entered : undefined, true),
+            )
+            line(
+              intent.itemId,
+              intent.toLocationId,
+              moved,
+              0n,
+              typed(same ? intent.entered : undefined, false),
+            )
+          }
+          if (moved < intent.quantity) {
+            recordShort(
+              intent.itemId,
+              intent.fromLocationId,
+              intent.quantity - moved,
+              'none_left',
+              valuer,
+            )
+          }
           break
         }
-        for (const entry of pickLots(
+        const picked = pickLots(
           state,
           intent.itemId,
           intent.fromLocationId,
           intent.quantity,
           intent.pick,
           intent.entered,
-        )) {
+          intent.shortfall,
+        )
+        const moved = picked.picks.reduce((sum, entry) => sum + entry.quantity, 0n)
+        from.quantity -= moved
+        to.quantity += moved
+        if (picked.short > 0n) {
+          recordShort(intent.itemId, intent.fromLocationId, picked.short, picked.reason, valuer)
+        }
+        for (const entry of picked.picks) {
           const source = lotStateOf(entry.lot, intent.fromLocationId)
           if (entry.quantity > source.quantity) {
             throw insufficientLot(
@@ -1028,7 +1357,7 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
                 -variance,
                 undefined,
                 intent.entered,
-              ),
+              ).picks,
               false,
             )
           } else if (lot === undefined) {
@@ -1073,10 +1402,12 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
 
   for (const [itemId, owed] of unsettled) moveAverageValue(itemId, owed.gap, owed.lots)
 
-  const now = cx.runtime.clock.now().toISOString()
   const net = lines.reduce((sum, entry) => sum + entry.value_minor, 0n)
-  const counterAccountId = net === 0n ? null : await spec.counterAccount()
+  const counterAccountId =
+    net === 0n && clearingNet === 0n && costNet === 0n ? null : await spec.counterAccount()
   const inventoryAccountId = net === 0n ? null : await spec.inventoryAccount()
+  const clearingAccountId = clearingNet === 0n ? null : await spec.shortfallAccounts.clearing()
+  const costAccountId = costNet === 0n ? null : await spec.shortfallAccounts.cost()
   const row: MoveRow = {
     tenant_id: store.tenantId,
     id: moveId,
@@ -1159,6 +1490,59 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
       lotState.exists,
     )
   }
+  const newShortfalls = recorded.map((entry) => ({
+    entry,
+    row: {
+      tenant_id: store.tenantId,
+      id: newId(cx.runtime.clock.now().getTime()),
+      item_id: entry.itemId,
+      location_id: entry.locationId,
+      quantity_micro: entry.quantity,
+      original_quantity_micro: entry.quantity,
+      estimated_value_minor: entry.value,
+      open_value_minor: entry.value,
+      settled_value_minor: 0n,
+      unvalued: entry.unvalued,
+      status: 'open',
+      reason: entry.reason,
+      move_id: moveId,
+      source_type: spec.source?.type ?? null,
+      source_id: spec.source?.id ?? null,
+      created_at: now,
+      settled_at: null,
+      write_off_reason: null,
+      write_off_journal_id: null,
+    } satisfies ShortfallRow,
+  }))
+  for (const { row: made } of newShortfalls) await store.insertShortfall(made)
+  for (const state of shortfallStates.values()) {
+    if (!state.dirty) continue
+    await store.updateShortfall(state.row.id, {
+      quantity_micro: state.quantity,
+      open_value_minor: state.openValue,
+      settled_value_minor: state.settledValue,
+      status: state.status,
+      settled_at: state.settledAt,
+    })
+  }
+  if (undone.some((entry) => entry.kind === 'reopened') && undoing !== null) {
+    await store.deleteSettlementsOfMove(undoing)
+  }
+  for (const settling of settlings) {
+    const made: ShortfallSettlementRow = {
+      tenant_id: store.tenantId,
+      id: newId(cx.runtime.clock.now().getTime()),
+      shortfall_id: settling.shortfall.row.id,
+      move_id: moveId,
+      quantity_micro: settling.quantity,
+      estimate_minor: settling.estimate,
+      received_value_minor: settling.received,
+      lot_id: settling.lotId,
+      created_at: now,
+    }
+    await store.insertSettlement(made)
+  }
+
   for (const [itemId, state] of items) {
     if (state.quantity === 0n && state.value !== 0n) {
       // Only an `in` with value into an empty item and out again could leave this; never expected.
@@ -1168,19 +1552,27 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         fix: 'Report this: a stock move left value behind on an empty item.',
       })
     }
-    await store.updateItem(itemId, state.quantity, state.value, now)
+    await store.updateItem(itemId, state.quantity, state.value, state.lastCost, now)
   }
 
   let journalId: string | null = null
-  if (net !== 0n && counterAccountId !== null && inventoryAccountId !== null) {
-    const amount = Money.of(net, currency)
+  const legs = new Map<string, bigint>()
+  const addLeg = (accountId: string | null, amount: bigint) => {
+    if (accountId !== null) legs.set(accountId, (legs.get(accountId) ?? 0n) + amount)
+  }
+  addLeg(inventoryAccountId, net)
+  addLeg(counterAccountId, -(net + clearingNet + costNet))
+  addLeg(clearingAccountId, clearingNet)
+  addLeg(costAccountId, costNet)
+  const posting = [...legs].filter(([, amount]) => amount !== 0n)
+  if (posting.length > 0) {
     const posted = await ledger.post(cx.ctx, {
       occurredOn: spec.occurredOn,
       currency,
-      lines: [
-        { accountId: inventoryAccountId, amount },
-        { accountId: counterAccountId, amount: amount.negate() },
-      ],
+      lines: posting.map(([accountId, amount]) => ({
+        accountId,
+        amount: Money.of(amount, currency),
+      })),
       series: 'STK',
       source: { type: 'inventory_move', id: moveId },
       idempotencyKey: `inventory-move:${moveId}`,
@@ -1203,6 +1595,13 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
         ? {}
         : { expired_lots_taken: { from: null, to: [...expiredTaken].sort().join(',') } }),
       value_minor: { from: null, to: net.toString() },
+      ...(newShortfalls.length === 0
+        ? {}
+        : { shortfalls_recorded: { from: null, to: newShortfalls.length } }),
+      ...(settlings.length === 0
+        ? {}
+        : { shortfalls_settled: { from: null, to: settlings.length } }),
+      ...(undone.length === 0 ? {} : { shortfalls_undone: { from: null, to: undone.length } }),
       journal_id: { from: null, to: journalId },
       ...(spec.source === null
         ? {}
@@ -1227,6 +1626,44 @@ export async function applyMove(cx: CommandContext, spec: MoveSpec): Promise<Mov
     aggregateType: 'inventory_move',
     aggregateId: moveId,
   })
+  for (const { entry, row: made } of newShortfalls) {
+    cx.emit({
+      type: 'inventory.shortfall.recorded',
+      payload: {
+        shortfallId: made.id,
+        itemId: entry.itemId,
+        locationId: entry.locationId,
+        quantity: fromMicro(entry.quantity),
+        estimatedValue: entry.value.toString(),
+        currency,
+        unvalued: entry.unvalued,
+        reason: entry.reason,
+        moveId,
+      },
+      aggregateType: 'inventory_shortfall',
+      aggregateId: made.id,
+    })
+  }
+  for (const state of new Set(settlings.map((entry) => entry.shortfall))) {
+    const mine = settlings.filter((entry) => entry.shortfall === state)
+    cx.emit({
+      type: 'inventory.shortfall.settled',
+      payload: {
+        shortfallId: state.row.id,
+        itemId: state.row.item_id,
+        locationId: state.row.location_id,
+        settledQuantity: fromMicro(mine.reduce((sum, entry) => sum + entry.quantity, 0n)),
+        remainingQuantity: fromMicro(state.quantity),
+        settled: state.status === 'settled',
+        receivedValue: mine.reduce((sum, entry) => sum + entry.received, 0n).toString(),
+        currency,
+        lotId: mine[0]?.lotId ?? null,
+        moveId,
+      },
+      aggregateType: 'inventory_shortfall',
+      aggregateId: state.row.id,
+    })
+  }
   return rowToMove({ ...row, journal_id: journalId }, lineRows)
 }
 

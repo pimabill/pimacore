@@ -198,6 +198,9 @@
       "LOT_REQUIRED: string",
       "LOT_UNKNOWN: string",
       "QUANTITY_SCALE: number",
+      "SHORTFALL_NOT_OPEN: string",
+      "SHORTFALL_REVERSED: string",
+      "SHORTFALL_WRITTEN_OFF: string",
       "TRACKING_LOCKED: string",
       "costingGuard: object",
       "createLocation: object",
@@ -219,10 +222,15 @@
       "inventoryMoveTable: object",
       "inventoryOperations: function",
       "inventoryQueries: object",
+      "inventoryShortfallAddedColumns: object",
+      "inventoryShortfallSettlementTable: object",
+      "inventoryShortfallTable: object",
+      "inventoryShortfallTables: object",
       "inventoryTables: object",
       "itemUnitUsage: object",
       "listLocations: object",
       "listMoves: object",
+      "listShortfalls: object",
       "listStockItems: object",
       "setTracking: object",
       "stockByLot: object",
@@ -2569,6 +2577,67 @@
       }
     },
     {
+      "name": "inventory.shortfall.list",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Stock sold past what the books held, oldest first; filter by item, location, status or the move that made it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "settled", "written_off", "reversed"]
+          },
+          "moveId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.shortfall.write_off",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write_off",
+      "description": "Give up on a shortfall: its open estimate moves from the stock shortfall clearing account to the stock shortage account, and it can no longer be settled. Writing off twice changes nothing.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shortfallId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["shortfallId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.stock.by_lot",
       "kind": "query",
       "module": "inventory",
@@ -2712,7 +2781,7 @@
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. Idempotent on idempotencyKey.",
+      "description": "Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. With shortfall: \"record\" a line that asks for more than is there takes what is there and records the rest as a shortfall, instead of failing. Idempotent on idempotencyKey.",
       "input": {
         "type": "object",
         "properties": {
@@ -2779,6 +2848,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 191
+          },
+          "shortfall": {
+            "type": "string",
+            "enum": ["reject", "record"]
           },
           "occurredOn": {
             "type": "string",
@@ -2915,7 +2988,7 @@
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Move stock between locations. Value is unchanged, so nothing posts to the ledger. Idempotent on idempotencyKey.",
+      "description": "Move stock between locations. Value is unchanged, so nothing posts to the ledger. With shortfall: \"record\", a line the source cannot fill moves what it holds and records the rest as a shortfall there. Idempotent on idempotencyKey.",
       "input": {
         "type": "object",
         "properties": {
@@ -2982,6 +3055,10 @@
             },
             "minItems": 1,
             "maxItems": 500
+          },
+          "shortfall": {
+            "type": "string",
+            "enum": ["reject", "record"]
           },
           "occurredOn": {
             "type": "string",

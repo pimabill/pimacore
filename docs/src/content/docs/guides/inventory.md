@@ -37,10 +37,13 @@ await erp.settings.set(ctx, 'inventory.default_location_id', shop.id)
 | `inventory.cogs_account_id` | Debited with the cost of stock issued or sold |
 | `inventory.adjustment_account_id` | Takes count gains and losses |
 | `inventory.purchases_account_id` | Credited when stock is received. For bills, use the account the bill's posting rule debits. |
+| `inventory.shortfall_clearing_account_id` | A current liability holding the cost of stock sold before it was received. Needed to [sell past stock](/guides/inventory-offline-sales/). |
+| `inventory.shortage_account_id` | Takes the estimate of a shortfall you write off |
+| `inventory.document_shortfall` | `reject` (the default) or `record`: whether an invoice for more than the stock holds is refused or recorded as a shortfall |
 | `inventory.default_location_id` | The location invoices and bills move stock from and to |
 | `inventory.costing` | How stock is valued: `moving_average` (the default) or `fifo`. See [Cost](#cost). |
 
-The settings take precedence over `inventory({ accounts: { inventoryAccountId, cogsAccountId, adjustmentAccountId, purchasesAccountId } })`. An item's stock is kept in the currency of its catalog price.
+The settings take precedence over `inventory({ accounts: { inventoryAccountId, cogsAccountId, adjustmentAccountId, purchasesAccountId, shortfallClearingAccountId, shortageAccountId } })`. An item's stock is kept in the currency of its catalog price.
 
 ## Moves
 
@@ -305,7 +308,7 @@ result.issues   // []
 
 ## Concurrency
 
-Every move locks the items it touches, in id order, and then the lot balances it reads, so two tills selling the last unit at once never both succeed: one takes it and the other gets `INSUFFICIENT_STOCK`. Two identical requests sent at once record one move. The other fails with `RETRYABLE_CONFLICT`; retry the whole transaction and it returns the original.
+Every move locks the items it touches, in id order, and then the lot balances it reads, so two tills selling the last unit at once never both succeed: one takes it and the other gets `INSUFFICIENT_STOCK`, unless the sale asks to [record a shortfall](/guides/inventory-offline-sales/) instead. Two identical requests sent at once record one move. The other fails with `RETRYABLE_CONFLICT`; retry the whole transaction and it returns the original.
 
 ## Permissions
 
@@ -314,3 +317,4 @@ Every move locks the items it touches, in id order, and then the lot balances it
 | `inventory.read` | Locations, levels, stock by lot, expiring lots, items, moves, verify |
 | `inventory.write` | Locations, tracking, setting how an item is tracked, receive, issue, transfer, reverse |
 | `inventory.adjust` | Counts |
+| `inventory.write_off` | Writing off a shortfall |

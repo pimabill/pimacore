@@ -30,6 +30,7 @@ import {
   type LotPicking,
   type LotRef,
   reversalIntents,
+  SHORTFALL_NOT_OPEN,
   TRACKING_LOCKED,
 } from './engine'
 import type { InventoryInternal } from './internal'
@@ -41,6 +42,7 @@ import {
   type MoveRow,
   rowToLocation,
   rowToMove,
+  rowToShortfall,
   rowToStockItem,
 } from './store'
 import type {
@@ -51,19 +53,32 @@ import type {
   LotStock,
   Move,
   QuantityLine,
+  Shortfall,
+  ShortfallPolicy,
   StockItem,
   StockLevel,
 } from './types'
 
 export const inventoryDeps = { ledger: ledgerApi, catalog: catalogApi } as const
 
-type AccountRole = 'inventory' | 'cogs' | 'adjustment' | 'purchases'
+type AccountRole = 'inventory' | 'cogs' | 'adjustment' | 'purchases' | 'clearing' | 'shortage'
 
 const SETTING_KEYS: Record<AccountRole, string> = {
   inventory: 'inventory.asset_account_id',
   cogs: 'inventory.cogs_account_id',
   adjustment: 'inventory.adjustment_account_id',
   purchases: 'inventory.purchases_account_id',
+  clearing: 'inventory.shortfall_clearing_account_id',
+  shortage: 'inventory.shortage_account_id',
+}
+
+const ROLE_NAMES: Record<AccountRole, string> = {
+  inventory: 'inventory',
+  cogs: 'cogs',
+  adjustment: 'adjustment',
+  purchases: 'purchases',
+  clearing: 'stock shortfall clearing',
+  shortage: 'stock shortage',
 }
 
 async function setting(runtime: ModuleRuntime, ctx: Ctx, key: string): Promise<string | null> {
@@ -79,18 +94,40 @@ function accountResolver(options: InventoryModuleOptions) {
     cogs: options.accounts?.cogsAccountId,
     adjustment: options.accounts?.adjustmentAccountId,
     purchases: options.accounts?.purchasesAccountId,
+    clearing: options.accounts?.shortfallClearingAccountId,
+    shortage: options.accounts?.shortageAccountId,
   }
   return async (cx: CommandContext, role: AccountRole): Promise<string> => {
     const id = (await setting(cx.runtime, cx.ctx, SETTING_KEYS[role])) ?? fallback[role]
     if (id === undefined) {
       throw invalidInput(
-        `Stock moves need the ${role} account.`,
+        `Stock moves need the ${ROLE_NAMES[role]} account.`,
         { setting: SETTING_KEYS[role] },
         `Set ${SETTING_KEYS[role]} in settings, pass the account on the move, or configure inventory({ accounts }).`,
       )
     }
     return id
   }
+}
+
+type Accounts = (cx: CommandContext, role: AccountRole) => Promise<string>
+
+/** The accounts a shortfall moves value through: its clearing liability, and cost of sale for what a settling differs by. */
+const shortfallAccountsOf = (cx: CommandContext, account: Accounts) => ({
+  clearing: () => account(cx, 'clearing'),
+  cost: () => account(cx, 'cogs'),
+})
+
+/** What invoices do when they sell more than the stock holds: `inventory.document_shortfall`, `reject` unless set to `record`. */
+async function documentShortfall(runtime: ModuleRuntime, ctx: Ctx): Promise<ShortfallPolicy> {
+  const value = await setting(runtime, ctx, 'inventory.document_shortfall')
+  if (value === null || value === 'reject') return 'reject'
+  if (value === 'record') return 'record'
+  throw invalidInput(
+    `inventory.document_shortfall must be reject or record, not ${value}.`,
+    { setting: 'inventory.document_shortfall' },
+    'Set inventory.document_shortfall to reject or record.',
+  )
 }
 
 const today = (cx: { runtime: ModuleRuntime }) => cx.runtime.clock.now().toISOString().slice(0, 10)
@@ -249,6 +286,7 @@ export const costingGuard = provide(settingGuardApi, (runtime) => ({
     }
   },
 }))
+const SHORTFALL_POLICIES = ['reject', 'record'] as const
 const moveBase = {
   occurredOn: s.date().optional(),
   reference: s.string({ max: 255 }).optional(),
@@ -320,6 +358,7 @@ export const trackItem = defineCommand({
       tracking: 'none',
       created_at: now,
       updated_at: now,
+      last_unit_cost_minor: null,
     }
     if (!(await store.insertItem(row))) {
       cx.unchanged('item already tracked')
@@ -456,6 +495,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         intents,
         counterAccount: async () => input.creditAccountId ?? account(cx, 'purchases'),
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `Stock received${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
       })
     },
@@ -465,11 +505,12 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     name: 'inventory.stock.issue',
     permission: 'inventory.write',
     description:
-      'Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. Idempotent on idempotencyKey.',
+      'Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. With shortfall: "record" a line that asks for more than is there takes what is there and records the rest as a shortfall, instead of failing. Idempotent on idempotencyKey.',
     input: s.object({
       locationId: s.id(),
       lines: s.array(quantityLine, { min: 1, max: 500 }),
       debitAccountId: s.id().optional(),
+      shortfall: s.enum(SHORTFALL_POLICIES).optional(),
       ...moveBase,
     }),
     async handler(cx, input): Promise<Move> {
@@ -493,11 +534,13 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
               quantity: micro,
               ...(entered === undefined ? {} : { entered }),
               ...(pick === undefined ? {} : { pick }),
+              ...(input.shortfall === undefined ? {} : { shortfall: input.shortfall }),
             }
           }),
         ),
         counterAccount: async () => input.debitAccountId ?? account(cx, 'cogs'),
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `Stock issued${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
       })
     },
@@ -507,11 +550,12 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     name: 'inventory.stock.transfer',
     permission: 'inventory.write',
     description:
-      'Move stock between locations. Value is unchanged, so nothing posts to the ledger. Idempotent on idempotencyKey.',
+      'Move stock between locations. Value is unchanged, so nothing posts to the ledger. With shortfall: "record", a line the source cannot fill moves what it holds and records the rest as a shortfall there. Idempotent on idempotencyKey.',
     input: s.object({
       fromLocationId: s.id(),
       toLocationId: s.id(),
       lines: s.array(quantityLine, { min: 1, max: 500 }),
+      shortfall: s.enum(SHORTFALL_POLICIES).optional(),
       ...moveBase,
     }),
     async handler(cx, input): Promise<Move> {
@@ -539,11 +583,13 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
               quantity: micro,
               ...(entered === undefined ? {} : { entered }),
               ...(pick === undefined ? {} : { pick }),
+              ...(input.shortfall === undefined ? {} : { shortfall: input.shortfall }),
             }
           }),
         ),
         counterAccount: () => account(cx, 'adjustment'),
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: 'Stock transfer',
       })
     },
@@ -616,6 +662,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         ),
         counterAccount: () => account(cx, 'adjustment'),
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `Stock count${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
       })
     },
@@ -670,6 +717,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         ),
         counterAccount: async () => input.debitAccountId,
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `Stock issued${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
       })
     },
@@ -709,6 +757,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         intents,
         counterAccount: async () => input.creditAccountId,
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `Stock received${optionalText(input.reference) === null ? '' : `: ${input.reference}`}`,
       })
     },
@@ -767,6 +816,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         )
       }
       const invoice = type === 'invoice'
+      const policy = invoice ? await documentShortfall(cx.runtime, cx.ctx) : 'reject'
       const trackingOf = new Map(rows.map((row) => [row.item_id, row.tracking]))
       if (!invoice) {
         for (const entry of lines) {
@@ -797,7 +847,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           const itemId = entry.itemId ?? ''
           const quantity = toMicro(entry.quantity, `lines[${index}].quantity`)
           return invoice
-            ? { op: 'out', itemId, locationId, quantity }
+            ? { op: 'out', itemId, locationId, quantity, shortfall: policy }
             : {
                 op: 'in',
                 itemId,
@@ -811,6 +861,7 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
         }),
         counterAccount: () => account(cx, invoice ? 'cogs' : 'purchases'),
         inventoryAccount: () => account(cx, 'inventory'),
+        shortfallAccounts: shortfallAccountsOf(cx, account),
         memo: `${invoice ? 'Cost of stock sold on' : 'Stock received on'} ${document.series}-${document.number ?? document.id}`,
       })
     },
@@ -841,6 +892,95 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
       }
     },
   }
+
+  const writeOff = defineCommand({
+    name: 'inventory.shortfall.write_off',
+    permission: 'inventory.write_off',
+    description:
+      'Give up on a shortfall: its open estimate moves from the stock shortfall clearing account to the stock shortage account, and it can no longer be settled. Writing off twice changes nothing.',
+    input: s.object({
+      shortfallId: s.id(),
+      reason: s.string({ min: 1, max: 255 }),
+      occurredOn: s.date().optional(),
+    }),
+    async handler(cx, input): Promise<Shortfall> {
+      const { ledger } = useDeps(cx.runtime, inventoryDeps)
+      const store = await InventoryStore.open(cx.runtime, cx.ctx)
+      const found = await store.shortfall(input.shortfallId)
+      const occurredOn = input.occurredOn ?? today(cx)
+      await ledger.lockPeriod(cx.ctx, occurredOn)
+      const item = await store.item(found.item_id, true)
+      if (item === undefined) throw notTrackedItem(found.item_id)
+      const row = await store.shortfall(input.shortfallId, true)
+      if (row.status === 'written_off') {
+        cx.unchanged('already written off')
+        return rowToShortfall(row, item.currency, await store.settlementsOfShortfalls([row.id]))
+      }
+      if (row.status !== 'open') {
+        throw new ErpError({
+          code: SHORTFALL_NOT_OPEN,
+          message: `Shortfall ${row.id} is ${row.status}, so it cannot be written off.`,
+          fix: 'Only a shortfall that is still open can be written off. List open shortfalls with inventory.shortfall.list.',
+          details: { shortfallId: row.id, status: row.status },
+        })
+      }
+      const value = toBigIntValue(row.open_value_minor)
+      let journalId: string | null = null
+      if (value > 0n) {
+        const amount = Money.of(value, item.currency)
+        const posted = await ledger.post(cx.ctx, {
+          occurredOn,
+          currency: item.currency,
+          lines: [
+            { accountId: await account(cx, 'clearing'), amount },
+            { accountId: await account(cx, 'shortage'), amount: amount.negate() },
+          ],
+          series: 'STK',
+          source: { type: 'inventory_shortfall', id: row.id },
+          idempotencyKey: `inventory-shortfall-write-off:${row.id}`,
+          memo: `Stock shortfall written off: ${input.reason}`,
+        })
+        journalId = posted.journal.id
+      }
+      const patch = {
+        status: 'written_off',
+        open_value_minor: 0n,
+        write_off_reason: input.reason,
+        write_off_journal_id: journalId,
+      } as const
+      await store.updateShortfall(row.id, patch)
+      cx.audit({
+        action: 'inventory.shortfall.written_off',
+        entityType: 'inventory_shortfall',
+        entityId: row.id,
+        changes: {
+          status: { from: 'open', to: 'written_off' },
+          open_value_minor: { from: value.toString(), to: '0' },
+          reason: { from: null, to: input.reason },
+          journal_id: { from: null, to: journalId },
+        },
+      })
+      cx.emit({
+        type: 'inventory.shortfall.written_off',
+        payload: {
+          shortfallId: row.id,
+          itemId: row.item_id,
+          locationId: row.location_id,
+          quantity: fromMicro(toBigIntValue(row.quantity_micro)),
+          value: value.toString(),
+          currency: item.currency,
+          journalId,
+        },
+        aggregateType: 'inventory_shortfall',
+        aggregateId: row.id,
+      })
+      return rowToShortfall(
+        { ...row, ...patch },
+        item.currency,
+        await store.settlementsOfShortfalls([row.id]),
+      )
+    },
+  })
 
   const verify = defineQuery({
     name: 'inventory.verify',
@@ -1005,6 +1145,34 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
           }
         }
       }
+      const clearingId =
+        (await setting(cx.runtime, cx.ctx, SETTING_KEYS.clearing)) ??
+        options.accounts?.shortfallClearingAccountId
+      if (clearingId !== undefined) {
+        const { ledger } = useDeps(cx.runtime, inventoryDeps)
+        const latest = await store.latestMoveDate()
+        const asOf = latest !== null && latest > today(cx) ? latest : today(cx)
+        const owed = new Map<string, bigint>()
+        const currencyOf = new Map(items.map((row) => [row.item_id, row.currency]))
+        for (const shortfall of await store.shortfalls({ status: 'open' })) {
+          const currency = currencyOf.get(shortfall.item_id)
+          if (currency === undefined) continue
+          owed.set(currency, (owed.get(currency) ?? 0n) + toBigIntValue(shortfall.open_value_minor))
+        }
+        for (const currency of new Set([...owed.keys(), ...valueByCurrency.keys()])) {
+          // A liability reads as a credit, so the open estimates are the clearing balance with its sign flipped.
+          const balance = BigInt(
+            (await ledger.balanceAsOf(cx.ctx, clearingId, asOf, currency)).amount,
+          )
+          if (-balance !== (owed.get(currency) ?? 0n)) {
+            issues.push({
+              kind: 'shortfall_mismatch',
+              entityId: clearingId,
+              message: `Open shortfalls are estimated at ${owed.get(currency) ?? 0n} ${currency}; the stock shortfall clearing account holds ${-balance}. Only stock moves should post to it.`,
+            })
+          }
+        }
+      }
       return {
         valid: issues.length === 0,
         itemsChecked: items.length,
@@ -1014,7 +1182,15 @@ export function inventoryOperations(options: InventoryModuleOptions = {}) {
     },
   })
 
-  return { receive, issue, transfer, count, reverse, verify, internal, handlers }
+  return { receive, issue, transfer, count, reverse, writeOff, verify, internal, handlers }
+}
+
+function notTrackedItem(itemId: string): ErpError {
+  return invalidInput(
+    `Item ${itemId} is not tracked in inventory.`,
+    { itemId },
+    'Track the item with inventory.item.track before moving its stock.',
+  )
 }
 
 async function checkCurrencies(
@@ -1082,6 +1258,7 @@ async function reverseMove(
     intents: reversalIntents(move, lines),
     counterAccount: async () => move.counter_account_id ?? account(cx, 'adjustment'),
     inventoryAccount: () => account(cx, 'inventory'),
+    shortfallAccounts: shortfallAccountsOf(cx, account),
     memo: `Reversal of stock move ${move.id}: ${input.reason}`,
   })
 }
@@ -1279,7 +1456,38 @@ export const expiringWithin = defineQuery({
   },
 })
 
+export const listShortfalls = defineQuery({
+  name: 'inventory.shortfall.list',
+  permission: 'inventory.read',
+  description:
+    'Stock sold past what the books held, oldest first; filter by item, location, status or the move that made it.',
+  input: s.object({
+    itemId: s.id().optional(),
+    locationId: s.id().optional(),
+    status: s.enum(['open', 'settled', 'written_off', 'reversed'] as const).optional(),
+    moveId: s.id().optional(),
+  }),
+  async handler(cx, input): Promise<Shortfall[]> {
+    const store = await InventoryStore.open(cx.runtime, cx.ctx)
+    const rows = await store.shortfalls({
+      ...(input.itemId === undefined ? {} : { itemId: input.itemId }),
+      ...(input.locationId === undefined ? {} : { locationId: input.locationId }),
+      ...(input.status === undefined ? {} : { status: input.status }),
+      ...(input.moveId === undefined ? {} : { moveId: input.moveId }),
+    })
+    const currencies = new Map(
+      (await store.items([...new Set(rows.map((row) => row.item_id))])).map((row) => [
+        row.item_id,
+        row.currency,
+      ]),
+    )
+    const settlements = await store.settlementsOfShortfalls(rows.map((row) => row.id))
+    return rows.map((row) => rowToShortfall(row, currencies.get(row.item_id) ?? 'XXX', settlements))
+  },
+})
+
 export const inventoryQueries = [
+  listShortfalls,
   listLocations,
   listStockItems,
   stockLevels,
@@ -1299,6 +1507,7 @@ export type InventoryOperations = PublicOperations<
   | ReturnType<typeof inventoryOperations>['transfer']
   | ReturnType<typeof inventoryOperations>['count']
   | ReturnType<typeof inventoryOperations>['reverse']
+  | ReturnType<typeof inventoryOperations>['writeOff']
   | ReturnType<typeof inventoryOperations>['verify']
   | (typeof inventoryQueries)[number]
 >

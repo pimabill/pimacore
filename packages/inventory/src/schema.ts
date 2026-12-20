@@ -162,3 +162,80 @@ export const inventoryLotAddedColumns: readonly { table: string; column: ColumnD
   // the lot gives up what it holds, while the line keeps the item's average share the journal posts.
   { table: 'inventory_move_line', column: col.bigint('lot_value_minor').build() },
 ]
+
+/**
+ * Stock sold past what the books held. Lots, layers and balances never go
+ * negative, so the shortage is its own record: it is valued when it is made,
+ * and settled by the next receipt of the item at the location.
+ */
+export const inventoryShortfallTable: TableDef = table('inventory_stock_shortfall', (t) => {
+  t.column(col.text('tenant_id').notNull())
+  t.column(col.text('id').notNull())
+  t.column(col.text('item_id').notNull())
+  t.column(col.text('location_id').notNull())
+  // What is still open.
+  t.column(col.bigint('quantity_micro').notNull())
+  t.column(col.bigint('original_quantity_micro').notNull())
+  // The estimate for the original quantity, and the part of it still open.
+  t.column(col.bigint('estimated_value_minor').notNull())
+  t.column(col.bigint('open_value_minor').notNull())
+  // What the receipts that settled it were worth.
+  t.column(col.bigint('settled_value_minor').notNull().default(0))
+  // True when the item had no known cost when the shortfall was made.
+  t.column(col.bool('unvalued').notNull().default(false))
+  t.column(col.text('status').notNull())
+  t.column(col.text('reason').notNull())
+  t.column(col.text('move_id').notNull())
+  t.column(col.text('source_type'))
+  t.column(col.text('source_id'))
+  t.column(col.timestamp('created_at').notNull())
+  t.column(col.timestamp('settled_at'))
+  t.column(col.text('write_off_reason'))
+  t.column(col.text('write_off_journal_id'))
+  t.primaryKey('tenant_id', 'id')
+  t.index('ix_inventory_shortfall_open', ['tenant_id', 'item_id', 'location_id', 'status'])
+  t.index('ix_inventory_shortfall_move', ['tenant_id', 'move_id'])
+  t.foreignKey(['tenant_id', 'item_id'], 'inventory_item', ['tenant_id', 'item_id'])
+  t.foreignKey(['tenant_id', 'location_id'], 'inventory_location', ['tenant_id', 'id'])
+  t.foreignKey(['tenant_id', 'move_id'], 'inventory_move', ['tenant_id', 'id'])
+  t.check(sql`${sql.id('quantity_micro')} >= 0`)
+  t.check(sql`${sql.id('open_value_minor')} >= 0`)
+  t.check(sql`${sql.id('status')} in ('open', 'settled', 'written_off', 'reversed')`)
+  t.check(sql`${sql.id('reason')} in ('none_left', 'expired_only')`)
+})
+
+/** One receipt's settling of one shortfall: how much, at what value, into which lot. */
+export const inventoryShortfallSettlementTable: TableDef = table(
+  'inventory_shortfall_settlement',
+  (t) => {
+    t.column(col.text('tenant_id').notNull())
+    t.column(col.text('id').notNull())
+    t.column(col.text('shortfall_id').notNull())
+    t.column(col.text('move_id').notNull())
+    t.column(col.bigint('quantity_micro').notNull())
+    // The part of the shortfall's estimate this settling cleared.
+    t.column(col.bigint('estimate_minor').notNull())
+    // What the received units were worth.
+    t.column(col.bigint('received_value_minor').notNull())
+    t.column(col.text('lot_id'))
+    t.column(col.timestamp('created_at').notNull())
+    t.primaryKey('tenant_id', 'id')
+    t.index('ix_inventory_shortfall_settlement_shortfall', ['tenant_id', 'shortfall_id'])
+    t.index('ix_inventory_shortfall_settlement_move', ['tenant_id', 'move_id'])
+    t.foreignKey(['tenant_id', 'shortfall_id'], 'inventory_stock_shortfall', ['tenant_id', 'id'])
+    t.foreignKey(['tenant_id', 'move_id'], 'inventory_move', ['tenant_id', 'id'])
+    t.check(sql`${sql.id('quantity_micro')} > 0`)
+  },
+)
+
+/** Tables added with selling past stock; their migration steps follow the earlier ones. */
+export const inventoryShortfallTables: readonly TableDef[] = [
+  inventoryShortfallTable,
+  inventoryShortfallSettlementTable,
+]
+
+/** Columns added to the item table with selling past stock, each its own migration step. */
+export const inventoryShortfallAddedColumns: readonly { table: string; column: ColumnDef }[] = [
+  // What a unit cost when it last came in, per whole base unit, to value a shortfall of an item that is out of stock.
+  { table: 'inventory_item', column: col.bigint('last_unit_cost_minor').build() },
+]

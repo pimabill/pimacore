@@ -20,7 +20,17 @@ import {
   toNullableString,
 } from '@pimacore/storage'
 import { fromMicro } from './quantity'
-import type { ListMovesFilter, Location, Move, MoveKind, StockItem, Tracking } from './types'
+import type {
+  ListMovesFilter,
+  Location,
+  Move,
+  MoveKind,
+  Shortfall,
+  ShortfallReason,
+  ShortfallStatus,
+  StockItem,
+  Tracking,
+} from './types'
 
 /** Typed access to the inventory tables for one tenant. Not part of the public API. */
 
@@ -42,6 +52,8 @@ export interface ItemRow {
   tracking: string
   created_at: string
   updated_at: string
+  /** Per whole base unit, from the last stock to come in; null before any has. */
+  last_unit_cost_minor: bigint | null
 }
 
 export interface LotRow {
@@ -107,6 +119,40 @@ export interface MoveLineRow {
   lot_value_minor: bigint | null
 }
 
+export interface ShortfallRow {
+  tenant_id: string
+  id: string
+  item_id: string
+  location_id: string
+  quantity_micro: bigint
+  original_quantity_micro: bigint
+  estimated_value_minor: bigint
+  open_value_minor: bigint
+  settled_value_minor: bigint
+  unvalued: boolean
+  status: string
+  reason: string
+  move_id: string
+  source_type: string | null
+  source_id: string | null
+  created_at: string
+  settled_at: string | null
+  write_off_reason: string | null
+  write_off_journal_id: string | null
+}
+
+export interface ShortfallSettlementRow {
+  tenant_id: string
+  id: string
+  shortfall_id: string
+  move_id: string
+  quantity_micro: bigint
+  estimate_minor: bigint
+  received_value_minor: bigint
+  lot_id: string | null
+  created_at: string
+}
+
 export interface InventoryDatabase {
   inventory_costing_lock: { tenant_id: string; method: string | null }
   inventory_location: LocationRow
@@ -116,6 +162,8 @@ export interface InventoryDatabase {
   inventory_move_line: MoveLineRow
   inventory_lot: LotRow
   inventory_lot_balance: LotBalanceRow
+  inventory_stock_shortfall: ShortfallRow
+  inventory_shortfall_settlement: ShortfallSettlementRow
 }
 
 const iso = (value: string): string => toNullableIso(value) ?? value
@@ -168,6 +216,43 @@ export function rowToMove(row: MoveRow, lines: readonly MoveLineRow[]): Move {
         lotId: toNullableString(line.lot_id),
       })),
     createdAt: iso(row.created_at),
+  }
+}
+
+export function rowToShortfall(
+  row: ShortfallRow,
+  currency: string,
+  settlements: readonly ShortfallSettlementRow[] = [],
+): Shortfall {
+  const sourceType = toNullableString(row.source_type)
+  const sourceId = toNullableString(row.source_id)
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    locationId: row.location_id,
+    quantity: fromMicro(toBigIntValue(row.quantity_micro)),
+    originalQuantity: fromMicro(toBigIntValue(row.original_quantity_micro)),
+    estimatedValue: Money.of(toBigIntValue(row.estimated_value_minor), currency),
+    openValue: Money.of(toBigIntValue(row.open_value_minor), currency),
+    settledValue: Money.of(toBigIntValue(row.settled_value_minor), currency),
+    unvalued: toBoolValue(row.unvalued),
+    status: row.status as ShortfallStatus,
+    reason: row.reason as ShortfallReason,
+    moveId: row.move_id,
+    source: sourceType === null || sourceId === null ? null : { type: sourceType, id: sourceId },
+    createdAt: iso(row.created_at),
+    settledAt: toNullableIso(row.settled_at),
+    writeOffReason: toNullableString(row.write_off_reason),
+    settlements: settlements
+      .filter((entry) => entry.shortfall_id === row.id)
+      .map((entry) => ({
+        moveId: entry.move_id,
+        quantity: fromMicro(toBigIntValue(entry.quantity_micro)),
+        estimatedValue: Money.of(toBigIntValue(entry.estimate_minor), currency),
+        receivedValue: Money.of(toBigIntValue(entry.received_value_minor), currency),
+        lotId: toNullableString(entry.lot_id),
+        settledAt: iso(entry.created_at),
+      })),
   }
 }
 
@@ -257,10 +342,21 @@ export class InventoryStore {
     })
   }
 
-  async updateItem(itemId: string, quantity: bigint, value: bigint, now: string): Promise<void> {
+  async updateItem(
+    itemId: string,
+    quantity: bigint,
+    value: bigint,
+    lastUnitCost: bigint | null,
+    now: string,
+  ): Promise<void> {
     await this.table('inventory_item')
       .update()
-      .set({ quantity_micro: quantity, value_minor: value, updated_at: now })
+      .set({
+        quantity_micro: quantity,
+        value_minor: value,
+        last_unit_cost_minor: lastUnitCost,
+        updated_at: now,
+      })
       .where('item_id', '=', itemId)
       .execute()
   }
@@ -542,6 +638,110 @@ export class InventoryStore {
   async hasMoves(): Promise<boolean> {
     const query = this.table('inventory_move').select().limit(1)
     return (await shareLock(query, engineForKind(this.runtime.dialect)).execute()).length > 0
+  }
+
+  // ---- shortfalls ---------------------------------------------------------
+
+  /** The open shortfalls of an item at a location, oldest first, locked. Callers hold the item's row lock. */
+  async lockedOpenShortfalls(itemId: string, locationId: string): Promise<ShortfallRow[]> {
+    const query = this.table('inventory_stock_shortfall')
+      .select()
+      .where('item_id', '=', itemId)
+      .where('location_id', '=', locationId)
+      .where('status', '=', 'open')
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+    return exclusiveLock(query, engineForKind(this.runtime.dialect)).execute()
+  }
+
+  /** The shortfalls a move recorded, locked, in the order they were recorded. */
+  async lockedShortfallsOfMove(moveId: string): Promise<ShortfallRow[]> {
+    const query = this.table('inventory_stock_shortfall')
+      .select()
+      .where('move_id', '=', moveId)
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+    return exclusiveLock(query, engineForKind(this.runtime.dialect)).execute()
+  }
+
+  async lockedShortfallsById(ids: readonly string[]): Promise<ShortfallRow[]> {
+    if (ids.length === 0) return []
+    const query = this.table('inventory_stock_shortfall')
+      .select()
+      .where('id', 'in', [...ids])
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+    return exclusiveLock(query, engineForKind(this.runtime.dialect)).execute()
+  }
+
+  async shortfall(id: string, lock = false): Promise<ShortfallRow> {
+    const query = this.table('inventory_stock_shortfall').select().where('id', '=', id)
+    const row = await (lock
+      ? exclusiveLock(query, engineForKind(this.runtime.dialect))
+      : query
+    ).executeTakeFirst()
+    if (row === undefined) {
+      throw new ErpError({
+        code: knownErrorCodes.NOT_FOUND,
+        message: `Shortfall ${id} does not exist for this tenant.`,
+        fix: 'List shortfalls with inventory.shortfall.list, or correct the shortfall id.',
+        details: { shortfallId: id },
+      })
+    }
+    return row
+  }
+
+  async shortfalls(
+    filter: { itemId?: string; locationId?: string; status?: string; moveId?: string } = {},
+  ): Promise<ShortfallRow[]> {
+    let query = this.table('inventory_stock_shortfall')
+      .select()
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+    if (filter.itemId !== undefined) query = query.where('item_id', '=', filter.itemId)
+    if (filter.locationId !== undefined) query = query.where('location_id', '=', filter.locationId)
+    if (filter.status !== undefined) query = query.where('status', '=', filter.status)
+    if (filter.moveId !== undefined) query = query.where('move_id', '=', filter.moveId)
+    return query.execute()
+  }
+
+  async insertShortfall(row: ShortfallRow): Promise<void> {
+    await this.table('inventory_stock_shortfall').insert(row)
+  }
+
+  async updateShortfall(id: string, patch: Partial<ShortfallRow>): Promise<void> {
+    await this.table('inventory_stock_shortfall').update().set(patch).where('id', '=', id).execute()
+  }
+
+  async insertSettlement(row: ShortfallSettlementRow): Promise<void> {
+    await this.table('inventory_shortfall_settlement').insert(row)
+  }
+
+  /** The settlements a move made, in the order made. */
+  async settlementsOfMove(moveId: string): Promise<ShortfallSettlementRow[]> {
+    return this.table('inventory_shortfall_settlement')
+      .select()
+      .where('move_id', '=', moveId)
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+      .execute()
+  }
+
+  async settlementsOfShortfalls(ids: readonly string[]): Promise<ShortfallSettlementRow[]> {
+    if (ids.length === 0) return []
+    return this.table('inventory_shortfall_settlement')
+      .select()
+      .where('shortfall_id', 'in', [...ids])
+      .orderBy('created_at', 'asc')
+      .orderBy('id', 'asc')
+      .execute()
+  }
+
+  async deleteSettlementsOfMove(moveId: string): Promise<void> {
+    await this.table('inventory_shortfall_settlement')
+      .deleteFrom()
+      .where('move_id', '=', moveId)
+      .execute()
   }
 
   async moveCount(): Promise<number> {

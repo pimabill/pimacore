@@ -28,6 +28,7 @@ export const PERMISSIONS: readonly string[] = [
   'inventory.read',
   'inventory.write',
   'inventory.adjust',
+  'inventory.write_off',
   'documents.read',
   'documents.write',
   'documents.submit',
@@ -73,6 +74,8 @@ export interface Shop {
     | 'cogs'
     | 'adjust'
     | 'purchases'
+    | 'clearing'
+    | 'shortage'
     | 'receivable'
     | 'revenue'
     | 'vat'
@@ -106,11 +109,13 @@ export async function setUpShop(erp: InventoryErp, ctx: Ctx): Promise<Shop> {
     receivable: await account('1100', 'Trade receivables', 'asset'),
     inventory: await account('1300', 'Stock on hand', 'asset'),
     payable: await account('2000', 'Trade payables', 'liability'),
+    clearing: await account('2300', 'Stock shortfall clearing', 'liability'),
     vat: await account('2200', 'VAT payable', 'liability'),
     revenue: await account('4000', 'Sales', 'income'),
     cogs: await account('5000', 'Cost of sales', 'expense'),
     adjust: await account('5100', 'Stock losses and gains', 'expense'),
     purchases: await account('5200', 'Purchases', 'expense'),
+    shortage: await account('5300', 'Stock shortages', 'expense'),
   }
   await erp.ledger.createPeriod(ctx, { startsOn: '2026-01-01', endsOn: '2026-06-30' })
   await erp.ledger.createPeriod(ctx, { startsOn: '2026-07-01', endsOn: '2026-12-31' })
@@ -147,6 +152,8 @@ export async function setUpShop(erp: InventoryErp, ctx: Ctx): Promise<Shop> {
   await erp.settings.set(ctx, 'inventory.cogs_account_id', accounts.cogs)
   await erp.settings.set(ctx, 'inventory.adjustment_account_id', accounts.adjust)
   await erp.settings.set(ctx, 'inventory.purchases_account_id', accounts.purchases)
+  await erp.settings.set(ctx, 'inventory.shortfall_clearing_account_id', accounts.clearing)
+  await erp.settings.set(ctx, 'inventory.shortage_account_id', accounts.shortage)
   await erp.settings.set(ctx, 'inventory.default_location_id', kampala.id)
 
   const router = await erp.catalog.create(ctx, {

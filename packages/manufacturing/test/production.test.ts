@@ -90,6 +90,51 @@ async function wasteAndOverhead(db: TestDatabase, withWasteAccount: boolean): Pr
 }
 
 const scenarios: Record<string, Scenario> = {
+  'settles loaves sold before they were baked, and keeps work in progress at zero': async (db) => {
+    const plant = await setUpPlant(db)
+    const { erp, ctx, items, accounts } = plant
+    await stock(plant, items.flour, '100', 2_000n)
+    await stock(plant, items.yeast, '10', 30_000n)
+    await stock(plant, items.loaf, '1', 1_000n)
+    await loafRecipe(plant)
+    // Five loaves are sold, one on the shelf and four before they were baked.
+    const sale = await erp.inventory.issue(ctx, {
+      locationId: plant.location,
+      lines: [{ itemId: items.loaf, quantity: '5' }],
+      shortfall: 'record',
+      idempotencyKey: 'sale-5',
+    })
+    const [owed] = await erp.inventory.shortfalls.list(ctx, { status: 'open' })
+    expect(owed).toMatchObject({ itemId: items.loaf, quantity: '4', moveId: sale.id })
+    expect(owed?.openValue.amount).toBe(4_000n)
+    expect(await balance(plant, accounts.clearing)).toBe(-4_000n)
+
+    // The ten loaves cost 13,000: the four sold are settled at 1,300 each and six are stocked.
+    const order = await plan(plant, items.loaf, '10')
+    await complete(plant, order.id, '10')
+    const [settledShortfall] = await erp.inventory.shortfalls.list(ctx, { status: 'settled' })
+    expect(settledShortfall?.settledValue.amount).toBe(5_200n)
+    expect(await holds(plant, items.loaf)).toEqual(['6', 7_800n])
+    expect(await balance(plant, accounts.clearing)).toBe(0n)
+    // One loaf at 1,000 and four at 1,300 are the cost of the five sold.
+    expect(await balance(plant, accounts.cogs)).toBe(6_200n)
+    await expectBooksSound(plant)
+
+    // Undoing the order opens the shortfall again and leaves work in progress at zero.
+    await erp.manufacturing.reverseProduction(ctx, {
+      orderId: order.id,
+      reason: 'Wrong recipe',
+      idempotencyKey: 'undo-order',
+    })
+    const [again] = await erp.inventory.shortfalls.list(ctx, { status: 'open' })
+    expect(again).toMatchObject({ quantity: '4' })
+    expect(again?.openValue.amount).toBe(4_000n)
+    expect(await balance(plant, accounts.clearing)).toBe(-4_000n)
+    expect(await balance(plant, accounts.cogs)).toBe(5_000n)
+    expect(await holds(plant, items.loaf)).toEqual(['0', 0n])
+    await expectBooksSound(plant)
+  },
+
   'completes with untracked components under moving average': async (db) => {
     const plant = await setUpPlant(db)
     const { erp, ctx, items } = plant

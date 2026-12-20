@@ -115,6 +115,8 @@ describe('typed operations', () => {
       'inventory.move.reverse',
       'inventory.move.list',
       'inventory.move.get',
+      'inventory.shortfall.list',
+      'inventory.shortfall.write_off',
       'inventory.verify',
     ]
     const { erp, db } = await bootInventory()

@@ -66,12 +66,18 @@ export {
   kernelMigrations,
   migrationsFromModules,
   mysqlExecutor,
+  mysqlPoolTransactions,
   nodeSqliteExecutor,
+  nodeSqliteTransactions,
   outboxMigrations,
+  pgClientTransactions,
   pgExecutor,
+  pgPoolTransactions,
+  prismaTransactions,
   rollbackMigrations,
   runMigrations,
   sqliteExecutor,
+  sqliteTransactions,
 } from '@pimacore/storage'
 
 /**
@@ -155,6 +161,10 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.tenancy === undefined ? {} : { tenancy: options.tenancy }),
     ...(options.config === undefined ? {} : { config: options.config }),
+    ...(options.transactions === undefined ? {} : { transactions: options.transactions }),
+    ...(options.outsideTransaction === undefined
+      ? {}
+      : { outsideTransaction: options.outsideTransaction }),
   })
 
   const guards = (options.config?.profile ?? 'full') !== 'guardless'

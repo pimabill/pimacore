@@ -9,6 +9,7 @@ import {
   type SqlExecutor,
   sortModules,
   systemClock,
+  type TransactionRunner,
 } from '@pimacore/core'
 import {
   createOutboxPort,
@@ -18,9 +19,12 @@ import {
   type Mysql2LikeConnection,
   migrationsFromModules,
   mysqlExecutor,
+  mysqlPoolTransactions,
   nodeSqliteExecutor,
+  nodeSqliteTransactions,
   type PgLikeClient,
   pgExecutor,
+  pgPoolTransactions,
   runMigrations,
 } from '@pimacore/storage'
 
@@ -41,6 +45,8 @@ export const engineUrls = {
 export interface TestDatabase {
   readonly engine: Engine
   readonly executor: SqlExecutor
+  /** A runner that opens each transaction on its own connection, as a host would pass to `createErp`. */
+  readonly transactions: TransactionRunner
   /**
    * Run `work` inside a real transaction on its own connection: committed
    * when it resolves, rolled back when it throws. On PostgreSQL and MySQL
@@ -80,10 +86,12 @@ const nodeSqlite = (await import('node:sqlite').catch(() => {
 
 /** A fresh in-memory SQLite database. */
 export function openSqlite(): TestDatabase {
-  const executor = nodeSqliteExecutor(new nodeSqlite.DatabaseSync(':memory:'))
+  const database = new nodeSqlite.DatabaseSync(':memory:')
+  const executor = nodeSqliteExecutor(database)
   return {
     engine: 'sqlite',
     executor,
+    transactions: nodeSqliteTransactions(database),
     inTransaction: (work) => transactionally(executor, 'begin immediate', work),
     close: async () => {},
   }
@@ -115,6 +123,13 @@ export async function openPostgres(url: string): Promise<PostgresTestDatabase> {
     executor: pgExecutor(client as unknown as PgLikeClient),
     pool,
     schema,
+    transactions: {
+      transaction: (run) =>
+        pgPoolTransactions(pool).transaction(async (tx) => {
+          await tx.execute(`set local search_path to "${schema}"`)
+          return run(tx)
+        }),
+    },
     async inTransaction(work) {
       const own = await pool.connect()
       try {
@@ -163,6 +178,9 @@ export async function openMysql(url: string): Promise<MysqlTestDatabase> {
     engine: 'mysql',
     database,
     executor: mysqlExecutor(connection as unknown as Mysql2LikeConnection),
+    transactions: mysqlPoolTransactions(
+      pool as unknown as Parameters<typeof mysqlPoolTransactions>[0],
+    ),
     async inTransaction(work) {
       const own = await pool.getConnection()
       try {
@@ -187,6 +205,8 @@ export interface BootOptions<M extends readonly ModuleManifest[]> {
   readonly config?: ErpConfigInput
   readonly clock?: Clock
   readonly tenancy?: CreateErpOptions<M>['tenancy']
+  readonly transactions?: TransactionRunner
+  readonly outsideTransaction?: 'allow' | 'refuse'
 }
 
 /**
@@ -212,5 +232,9 @@ export async function bootErp<const M extends readonly ModuleManifest[]>(
     sequences: createSequencePort(),
     ...(options.config === undefined ? {} : { config: options.config }),
     ...(options.tenancy === undefined ? {} : { tenancy: options.tenancy }),
+    ...(options.transactions === undefined ? {} : { transactions: options.transactions }),
+    ...(options.outsideTransaction === undefined
+      ? {}
+      : { outsideTransaction: options.outsideTransaction }),
   })
 }

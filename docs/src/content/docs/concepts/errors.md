@@ -45,6 +45,7 @@ try {
 | `MIGRATION_FAILED` · `MIGRATION_CHECKSUM_MISMATCH` | A migration step failed, or an applied step changed |
 | `MODULE_INVALID` | The module configuration is invalid, for example a missing dependency |
 | `TRANSACTION_OWNED_BY_HOST` | Something tried to begin or commit; the transaction is yours |
+| `TRANSACTION_REQUIRED` | A command was called outside a transaction on an `Erp` created with `outsideTransaction: 'refuse'`; use `withTx` or pass `transactions` |
 
 ## Retrying
 

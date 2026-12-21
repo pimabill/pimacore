@@ -26,6 +26,13 @@ export interface DocumentLineInput {
    * revenue (invoice, credit note) or expense (bill) account. Not on receipts.
    */
   readonly accountId?: string | null
+  /**
+   * Bills only: the lot the received stock goes into, for an item tracked by
+   * lot. Needed for such an item, and refused for any other.
+   */
+  readonly lot?: string | null
+  /** Bills only: the lot's last day of use, needed with `lot` for an item tracked with expiry. */
+  readonly expiresOn?: string | null
 }
 
 export interface CreateDocumentInput {
@@ -64,6 +71,45 @@ export interface DocumentLine {
   readonly taxCode: string | null
   /** The account this line posts to in place of the rule's; null uses the rule's. */
   readonly accountId: string | null
+  /** The lot a bill line's stock is received into; null when it names none. */
+  readonly lot: string | null
+  /** The lot's last day of use; null when the line gives none. */
+  readonly expiresOn: string | null
+}
+
+export type FiscalStatus = 'pending' | 'signed' | 'failed'
+
+/** What a fiscal authority answered for a document, as the host recorded it. */
+export interface DocumentFiscal {
+  readonly authority: string
+  readonly status: FiscalStatus
+  readonly fiscalNumber: string | null
+  readonly verificationCode: string | null
+  readonly qrPayload: string | null
+  readonly deviceId: string | null
+  /** When the authority signed the document (ISO 8601); null until it is signed. */
+  readonly signedAt: string | null
+  readonly errorCode: string | null
+  readonly errorMessage: string | null
+  readonly updatedAt: string
+}
+
+/** One authority's answer for a document. Fields left out are stored as null. */
+export interface RecordFiscalResultInput {
+  readonly documentId: string
+  /** Who signs the document, as the host names it. One record per document and authority. */
+  readonly authority: string
+  readonly status: FiscalStatus
+  /** Required when `status` is signed. */
+  readonly fiscalNumber?: string
+  readonly verificationCode?: string
+  readonly qrPayload?: string
+  readonly deviceId?: string
+  /** ISO 8601; defaults to now when signed. */
+  readonly signedAt?: string
+  /** Required when `status` is failed. */
+  readonly errorCode?: string
+  readonly errorMessage?: string
 }
 
 export interface DocumentSummary {
@@ -89,6 +135,8 @@ export interface DocumentSummary {
   readonly voidReason: string | null
   readonly metadata: Readonly<Record<string, unknown>>
   readonly lines: readonly DocumentLine[]
+  /** Fiscal records by authority; empty for a document no host has recorded a result for. */
+  readonly fiscal: readonly DocumentFiscal[]
   readonly createdAt: string
 }
 

@@ -22,10 +22,12 @@ import {
   toNullableString,
 } from '@pimacore/storage'
 import type {
+  DocumentFiscal,
   DocumentLine,
   DocumentStatus,
   DocumentSummary,
   DocumentType,
+  FiscalStatus,
   ListDocumentsFilter,
   PostableDocumentType,
   PostingRuleLeg,
@@ -72,6 +74,8 @@ export interface DocumentLineRow {
   tax_code: string | null
   sort_order: bigint
   account_id: string | null
+  lot: string | null
+  expires_on: string | null
 }
 
 export interface DocumentIdempotencyRow {
@@ -108,8 +112,24 @@ export interface TaxCodeRow {
   active: boolean
 }
 
+export interface DocumentFiscalRow {
+  tenant_id: string
+  document_id: string
+  authority: string
+  status: string
+  fiscal_number: string | null
+  verification_code: string | null
+  qr_payload: string | null
+  device_id: string | null
+  signed_at: string | null
+  error_code: string | null
+  error_message: string | null
+  updated_at: string
+}
+
 export interface DocumentsDatabase {
   document: DocumentRow
+  document_fiscal: DocumentFiscalRow
   document_line: DocumentLineRow
   document_idempotency: DocumentIdempotencyRow
   posting_rule_set: PostingRuleSetRow
@@ -129,10 +149,31 @@ export function rowToLine(row: DocumentLineRow): DocumentLine {
     tax: Money.of(toBigIntValue(row.tax_minor), row.currency),
     taxCode: toNullableString(row.tax_code),
     accountId: toNullableString(row.account_id),
+    lot: toNullableString(row.lot),
+    expiresOn: toNullableString(row.expires_on),
   }
 }
 
-export function rowToSummary(row: DocumentRow, lines: readonly DocumentLineRow[]): DocumentSummary {
+export function rowToFiscal(row: DocumentFiscalRow): DocumentFiscal {
+  return {
+    authority: row.authority,
+    status: row.status as FiscalStatus,
+    fiscalNumber: toNullableString(row.fiscal_number),
+    verificationCode: toNullableString(row.verification_code),
+    qrPayload: toNullableString(row.qr_payload),
+    deviceId: toNullableString(row.device_id),
+    signedAt: toNullableIso(row.signed_at),
+    errorCode: toNullableString(row.error_code),
+    errorMessage: toNullableString(row.error_message),
+    updatedAt: iso(row.updated_at),
+  }
+}
+
+export function rowToSummary(
+  row: DocumentRow,
+  lines: readonly DocumentLineRow[],
+  fiscal: readonly DocumentFiscalRow[] = [],
+): DocumentSummary {
   const currency = row.currency
   const total = Money.of(toBigIntValue(row.total_minor), currency)
   const paid = Money.of(toBigIntValue(row.paid_minor), currency)
@@ -156,6 +197,7 @@ export function rowToSummary(row: DocumentRow, lines: readonly DocumentLineRow[]
     voidReason: toNullableString(row.void_reason),
     metadata: metadata === null ? {} : (JSON.parse(metadata) as Record<string, unknown>),
     lines: lines.map(rowToLine),
+    fiscal: fiscal.map(rowToFiscal),
     createdAt: iso(row.created_at),
   }
 }
@@ -261,8 +303,17 @@ export class DocumentsStore {
       .execute()
   }
 
+  /** A document's fiscal records, by authority. */
+  async fiscalRows(documentId: string): Promise<DocumentFiscalRow[]> {
+    return this.table('document_fiscal')
+      .select()
+      .where('document_id', '=', documentId)
+      .orderBy('authority', 'asc')
+      .execute()
+  }
+
   async summary(row: DocumentRow): Promise<DocumentSummary> {
-    return rowToSummary(row, await this.lines(row.id))
+    return rowToSummary(row, await this.lines(row.id), await this.fiscalRows(row.id))
   }
 
   async list(
@@ -295,7 +346,24 @@ export class DocumentsStore {
       list.push(line)
       byDocument.set(line.document_id, list)
     }
-    return rows.map((row) => rowToSummary(row, byDocument.get(row.id) ?? []))
+    const fiscal = await this.table('document_fiscal')
+      .select()
+      .where(
+        'document_id',
+        'in',
+        rows.map((row) => row.id),
+      )
+      .orderBy('authority', 'asc')
+      .execute()
+    const fiscalByDocument = new Map<string, DocumentFiscalRow[]>()
+    for (const record of fiscal) {
+      const list = fiscalByDocument.get(record.document_id) ?? []
+      list.push(record)
+      fiscalByDocument.set(record.document_id, list)
+    }
+    return rows.map((row) =>
+      rowToSummary(row, byDocument.get(row.id) ?? [], fiscalByDocument.get(row.id) ?? []),
+    )
   }
 
   /**

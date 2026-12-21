@@ -20,6 +20,7 @@ import type {
   OutboxPort,
   SequencePort,
   SqlExecutor,
+  TransactionRunner,
 } from './ports'
 import type { JsonSchema } from './schema-builder'
 import { type ScopedDb, scopedDb, type TenantRouter } from './tenancy'
@@ -140,6 +141,20 @@ export interface CreateErpOptions<M extends readonly ModuleManifest[]> {
   readonly outbox?: OutboxPortFactory
   /** Sequence allocator from `@pimacore/storage`. Needed by modules that number documents. */
   readonly sequences?: SequencePortFactory
+  /**
+   * Runs each command called on the default handle in its own transaction,
+   * so it is atomic even when the host has none open. Commands on a `withTx`
+   * handle never open another one. Build it with the runners in
+   * `@pimacore/storage` (`pgPoolTransactions`, `mysqlPoolTransactions`, ...).
+   */
+  readonly transactions?: TransactionRunner
+  /**
+   * What a command on the default handle does when no `transactions` runner
+   * is given. `'allow'` (the default) runs it without a transaction, which
+   * is not atomic on PostgreSQL and MySQL. `'refuse'` fails it with
+   * `TRANSACTION_REQUIRED` before anything is written.
+   */
+  readonly outsideTransaction?: 'allow' | 'refuse'
 }
 
 /** Shared with the umbrella `createErp`, which performs the same dialect check. */
@@ -230,6 +245,15 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
   )
   operations.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   const sequencesFactory = options.sequences
+  const transactions = options.transactions
+  const outsideTransaction = options.outsideTransaction ?? 'allow'
+  if (outsideTransaction !== 'allow' && outsideTransaction !== 'refuse') {
+    throw invalidInput(
+      `outsideTransaction must be 'allow' or 'refuse', not ${JSON.stringify(outsideTransaction)}.`,
+      undefined,
+      "Pass outsideTransaction: 'refuse' to refuse commands outside a transaction, or leave it out.",
+    )
+  }
   const router: TenantRouter = options.tenancy ?? defaultRouter(options.db)
 
   // The audit module is mandatory and cannot be removed. Core
@@ -255,7 +279,11 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     })
   }
 
-  const build = (executorOverride?: SqlExecutor): Erp<M> => {
+  const build = (executorOverride?: SqlExecutor): Erp<M> => assemble(executorOverride).erp
+
+  const assemble = (
+    executorOverride?: SqlExecutor,
+  ): { readonly erp: Erp<M>; readonly runtime: ModuleRuntime } => {
     const resolveDb: ScopedDbResolver = (context: Ctx) => baseResolve(context, executorOverride)
     const outboxPort = outboxFactory(resolveDb, clock)
     const noSequences = async (): Promise<never> => {
@@ -270,6 +298,29 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       current: noSequences,
     }
     let auditSink: AuditSink | undefined
+    // A command on the default handle is outside any host transaction. With a
+    // runner it runs in its own, on a handle bound to it; with 'refuse' it
+    // fails before writing. A `withTx` handle is already inside the host's.
+    const atBoundary = <T>(
+      operation: OperationDef,
+      work: (bound: ModuleRuntime) => Promise<T>,
+    ): Promise<T> => {
+      if (executorOverride !== undefined || operation.kind !== 'command') return work(runtime)
+      if (transactions !== undefined) {
+        return transactions.transaction((tx) => work(assemble(tx).runtime))
+      }
+      if (outsideTransaction === 'refuse') {
+        return Promise.reject(
+          new ErpError({
+            code: knownErrorCodes.TRANSACTION_REQUIRED,
+            message: `Command ${operation.name} was called outside a transaction, and this Erp refuses that.`,
+            fix: 'Call it on erp.withTx(executor) inside your own transaction, or pass transactions to createErp (for example pgPoolTransactions(pool)) so each command runs in one.',
+            details: { operation: operation.name },
+          }),
+        )
+      }
+      return work(runtime)
+    }
     const services: Record<string, unknown> = {}
     const internals: Record<string, unknown> = {}
     const runtime: ModuleRuntime = {
@@ -281,9 +332,13 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
       internals,
       sequences: sequencePort,
       run: (operation, context, input) =>
-        runOperation(runtime, pipeline, operation, context, input, { trusted: false }),
+        atBoundary(operation, (bound) =>
+          runOperation(bound, pipeline, operation, context, input, { trusted: false }),
+        ),
       runInternal: (operation, context, input) =>
-        runOperation(runtime, pipeline, operation, context, input, { trusted: true }),
+        atBoundary(operation, (bound) =>
+          runOperation(bound, pipeline, operation, context, input, { trusted: true }),
+        ),
       resolveDb,
       audit: async (context: Ctx, input: AuditAppendInput) => {
         if (auditSink === undefined) {
@@ -378,7 +433,7 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     for (const [name, service] of Object.entries(services)) {
       erp[name] = service
     }
-    return erp as Erp<M>
+    return { erp: erp as Erp<M>, runtime }
   }
 
   return build()

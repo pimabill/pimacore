@@ -22,6 +22,10 @@ export interface DraftLine {
   readonly taxCode: string | null
   /** Post this line to its own revenue or expense account instead of the posting rule's. */
   readonly accountId?: string | null
+  /** Bills only: the lot the received stock goes into, for an item tracked by lot. */
+  readonly lot?: string | null
+  /** Bills only: the lot's last day of use, for an item tracked with expiry. */
+  readonly expiresOn?: string | null
 }
 
 /**
@@ -351,6 +355,8 @@ export interface CreateDocumentRequest {
     readonly unitPrice: Money
     readonly taxCode: string | null
     readonly accountId?: string
+    readonly lot?: string
+    readonly expiresOn?: string
   }[]
   readonly metadata: Readonly<Record<string, unknown>>
 }
@@ -403,6 +409,14 @@ export function draftToRequest(
         ...(line.accountId === undefined || line.accountId === null || line.accountId === ''
           ? {}
           : { accountId: line.accountId }),
+        ...(line.lot === undefined || line.lot === null || line.lot.trim() === ''
+          ? {}
+          : {
+              lot: line.lot.trim(),
+              ...(line.expiresOn === undefined || line.expiresOn === null || line.expiresOn === ''
+                ? {}
+                : { expiresOn: line.expiresOn }),
+            }),
       }
     }),
     metadata,

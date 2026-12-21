@@ -47,6 +47,9 @@
       "verifyTrail: function"
     ],
     "@pimacore/catalog": [
+      "QUANTITY_PRECISION: string",
+      "UNIT_IN_USE: string",
+      "UNIT_UNKNOWN: string",
       "catalog: function",
       "catalogApi: object",
       "catalogCommands: object",
@@ -54,8 +57,13 @@
       "catalogTables: object",
       "createCatalogService: function",
       "createItem: object",
+      "defineItemUnit: object",
       "getItem: object",
+      "itemUnitUsageApi: object",
+      "listItemUnits: object",
       "listItems: object",
+      "removeItemUnit: object",
+      "toBase: object",
       "updateItem: object"
     ],
     "@pimacore/client": [
@@ -116,8 +124,10 @@
     ],
     "@pimacore/documents": [
       "APPROVE_COMMAND: string",
+      "DOCUMENT_FISCALISED: string",
       "DOCUMENT_STATUSES: object",
       "DOCUMENT_TYPES: object",
+      "FISCAL_TRANSITION_INVALID: string",
       "POSTABLE_TYPES: object",
       "TRANSITIONS: object",
       "agingReportQuery: object",
@@ -128,6 +138,7 @@
       "createDocumentsService: function",
       "createPostingRule: object",
       "createTaxCode: object",
+      "documentFiscalTable: object",
       "documentIdempotencyTable: object",
       "documentLineTable: object",
       "documentLinkTable: object",
@@ -136,6 +147,7 @@
       "documentsAddedColumns: object",
       "documentsApi: object",
       "documentsCommands: object",
+      "documentsFiscalTables: object",
       "documentsQueries: object",
       "documentsTables: object",
       "getDocument: object",
@@ -147,6 +159,7 @@
       "postDocument: object",
       "postingRuleLegTable: object",
       "postingRuleSetTable: object",
+      "recordFiscalResult: object",
       "submitDocument: object",
       "taxCodeTable: object",
       "updateDocument: object",
@@ -176,23 +189,51 @@
       "statusForCode: function"
     ],
     "@pimacore/inventory": [
+      "COSTING_LOCKED: string",
+      "COSTING_SETTING: string",
+      "EXPIRY_REQUIRED: string",
       "INSUFFICIENT_STOCK: string",
+      "LOT_EXPIRED: string",
+      "LOT_EXPIRY_MISMATCH: string",
+      "LOT_REQUIRED: string",
+      "LOT_UNKNOWN: string",
       "QUANTITY_SCALE: number",
+      "SHORTFALL_NOT_OPEN: string",
+      "SHORTFALL_REVERSED: string",
+      "SHORTFALL_WRITTEN_OFF: string",
+      "TRACKING_LOCKED: string",
+      "costingGuard: object",
       "createLocation: object",
+      "expiringWithin: object",
       "getMove: object",
       "inventory: function",
+      "inventoryAddedColumns: object",
+      "inventoryApi: object",
       "inventoryBalanceTable: object",
+      "inventoryCostingLockTable: object",
       "inventoryDeps: object",
       "inventoryItemTable: object",
       "inventoryLocationTable: object",
+      "inventoryLotAddedColumns: object",
+      "inventoryLotBalanceTable: object",
+      "inventoryLotTable: object",
+      "inventoryLotTables: object",
       "inventoryMoveLineTable: object",
       "inventoryMoveTable: object",
       "inventoryOperations: function",
       "inventoryQueries: object",
+      "inventoryShortfallAddedColumns: object",
+      "inventoryShortfallSettlementTable: object",
+      "inventoryShortfallTable: object",
+      "inventoryShortfallTables: object",
       "inventoryTables: object",
+      "itemUnitUsage: object",
       "listLocations: object",
       "listMoves: object",
+      "listShortfalls: object",
       "listStockItems: object",
+      "setTracking: object",
+      "stockByLot: object",
       "stockLevels: object",
       "trackItem: object"
     ],
@@ -254,6 +295,33 @@
       "trialBalance: object",
       "verifyLedger: object"
     ],
+    "@pimacore/manufacturing": [
+      "BOM_CYCLE: string",
+      "PRODUCTION_ACCOUNT_REQUIRED: string",
+      "PRODUCTION_ORDER_STATE: string",
+      "PRODUCTION_SETTINGS: object",
+      "activateBom: object",
+      "completeProduction: object",
+      "createBom: object",
+      "explodeBom: object",
+      "getBom: object",
+      "getProductionOrder: object",
+      "listBoms: object",
+      "listProductionOrders: object",
+      "manufacturing: function",
+      "manufacturingCommands: object",
+      "manufacturingDeps: object",
+      "manufacturingQueries: object",
+      "manufacturingTables: object",
+      "mfgBomLineTable: object",
+      "mfgBomLockTable: object",
+      "mfgBomTable: object",
+      "mfgProductionOrderTable: object",
+      "planProduction: object",
+      "productionCommands: object",
+      "productionQueries: object",
+      "reverseProduction: object"
+    ],
     "@pimacore/parties": [
       "PARTY_KINDS: object",
       "PARTY_ROLES: object",
@@ -291,6 +359,7 @@
       "verifyPayments: object"
     ],
     "pimacore": [
+      "BOM_CYCLE: string",
       "CurrencyRegistry: function",
       "DEFAULT_TENANT: string",
       "ErpError: function",
@@ -333,10 +402,13 @@
       "kernelMigrations: function",
       "knownErrorCodes: object",
       "ledger: function",
+      "manufacturing: function",
       "migrationsFromModules: function",
       "mysqlExecutor: function",
+      "mysqlPoolTransactions: function",
       "newId: function",
       "nodeSqliteExecutor: function",
+      "nodeSqliteTransactions: function",
       "normaliseCurrencyCode: function",
       "notImplemented: function",
       "optionalDep: function",
@@ -344,7 +416,10 @@
       "parties: function",
       "payments: function",
       "permissionRegistry: function",
+      "pgClientTransactions: function",
       "pgExecutor: function",
+      "pgPoolTransactions: function",
+      "prismaTransactions: function",
       "provide: function",
       "retryTransaction: function",
       "rollbackMigrations: function",
@@ -357,6 +432,7 @@
       "singleTenant: function",
       "sortModules: function",
       "sqliteExecutor: function",
+      "sqliteTransactions: function",
       "sum: function",
       "systemActor: object",
       "systemClock: object",
@@ -372,6 +448,7 @@
       "nextNumber: object",
       "seriesSequence: function",
       "setSetting: object",
+      "settingGuardApi: object",
       "settings: function",
       "settingsApi: object",
       "settingsCommands: object",
@@ -410,12 +487,17 @@
       "migrationsFromModules: function",
       "mysql: object",
       "mysqlExecutor: function",
+      "mysqlPoolTransactions: function",
       "nodeSqliteExecutor: function",
+      "nodeSqliteTransactions: function",
       "outboxMigrations: function",
       "outboxTable: object",
+      "pgClientTransactions: function",
       "pgExecutor: function",
+      "pgPoolTransactions: function",
       "postgres: object",
       "prismaExecutor: function",
+      "prismaTransactions: function",
       "rollbackMigrations: function",
       "runMigrations: function",
       "scopedTable: function",
@@ -424,6 +506,7 @@
       "sql: function",
       "sqlite: object",
       "sqliteExecutor: function",
+      "sqliteTransactions: function",
       "stepChecksum: function",
       "stepSql: function",
       "table: function",
@@ -436,7 +519,11 @@
       "toNullableIso: function",
       "toNullableString: function"
     ],
-    "@pimacore/storage/drizzle": ["drizzleExecutor: function", "toDrizzleSql: function"],
+    "@pimacore/storage/drizzle": [
+      "drizzleExecutor: function",
+      "drizzleTransactions: function",
+      "toDrizzleSql: function"
+    ],
     "@pimacore/testing": ["parseVector: function", "readVectors: function", "runVector: function"],
     "@pimacore/ui-core": [
       "addDays: function",
@@ -993,7 +1080,7 @@
       "kind": "command",
       "module": "catalog",
       "permission": "catalog.write",
-      "description": "Create a product or service with a code, unit, price and optional tax code.",
+      "description": "Create a product or service with a code, unit, price and optional tax code. Kind is goods (the default) or service; only goods can have stock.",
       "input": {
         "type": "object",
         "properties": {
@@ -1042,6 +1129,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           }
         },
         "required": ["code", "name", "unit", "unitPrice"],
@@ -1072,12 +1163,16 @@
       "kind": "query",
       "module": "catalog",
       "permission": "catalog.read",
-      "description": "List items by code. Inactive items are included unless activeOnly is set.",
+      "description": "List items by code, optionally only goods or only services. Inactive items are included unless activeOnly is set.",
       "input": {
         "type": "object",
         "properties": {
           "activeOnly": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           },
           "limit": {
             "type": "integer",
@@ -1094,11 +1189,110 @@
       }
     },
     {
+      "name": "catalog.item.unit.define",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Define another unit an item is counted in, with how many of its base unit (the item’s own unit) one holds, for example a 50 kg bag of an item counted in kg. Defining the same unit and factor again changes nothing; a unit that stock moves already use cannot change factor.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "factor": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        },
+        "required": ["itemId", "unit", "factor"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.list",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "The other units an item is counted in, with their factors. The base unit is the item’s own unit.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["itemId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.remove",
+      "kind": "command",
+      "module": "catalog",
+      "permission": "catalog.write",
+      "description": "Remove a unit from an item. Removing a unit that is not defined changes nothing; a unit that any stock move used cannot be removed.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["itemId", "unit"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "catalog.item.unit.to_base",
+      "kind": "query",
+      "module": "catalog",
+      "permission": "catalog.read",
+      "description": "Convert a quantity in one of an item’s units to its base unit, as an exact decimal string. The base unit always works with factor 1. Fails with QUANTITY_PRECISION when the result is not a whole number of millionths, and UNIT_UNKNOWN for a unit the item does not have.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": ["itemId", "quantity", "unit"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "catalog.item.update",
       "kind": "command",
       "module": "catalog",
       "permission": "catalog.write",
-      "description": "Change an item's name, unit, price, tax code or active flag. Omitted fields are kept; the code never changes.",
+      "description": "Change an item's name, unit, price, tax code, kind or active flag. Omitted fields are kept; the code never changes.",
       "input": {
         "type": "object",
         "properties": {
@@ -1147,6 +1341,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["goods", "service"]
           }
         },
         "required": ["itemId"],
@@ -1326,6 +1524,29 @@
                       "type": "null"
                     }
                   ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["description", "quantity", "unitPrice"],
@@ -1462,6 +1683,29 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 191
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
                     },
                     {
                       "type": "null"
@@ -1688,6 +1932,29 @@
                       "type": "null"
                     }
                   ]
+                },
+                "lot": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expiresOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["description", "quantity", "unitPrice"],
@@ -1730,6 +1997,69 @@
           }
         },
         "required": ["documentId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "documents.fiscal.record",
+      "kind": "command",
+      "module": "documents",
+      "permission": "documents.fiscal",
+      "description": "Record a fiscal authority's answer for a posted document: pending, signed or failed. One record per document and authority; a failed one can go back to pending for a retry, and a signed one is final. A document with a signed record cannot be voided.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "authority": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "signed", "failed"]
+          },
+          "fiscalNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "verificationCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "qrPayload": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "signedAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "errorCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "errorMessage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["documentId", "authority", "status"],
         "additionalProperties": false
       }
     },
@@ -2089,11 +2419,34 @@
       }
     },
     {
+      "name": "inventory.item.set_tracking",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write",
+      "description": "Choose how a tracked item’s stock is identified: none (one pool), lot (batches by code) or lot_expiry (batches with an expiry date). Allowed only while the item has no stock.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "tracking": {
+            "type": "string",
+            "enum": ["none", "lot", "lot_expiry"]
+          }
+        },
+        "required": ["itemId", "tracking"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.item.track",
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Start tracking stock of a catalog item, in the currency of its price. Tracking an item twice changes nothing.",
+      "description": "Start tracking stock of a goods item, in the currency of its price. Services cannot be tracked. Tracking an item twice changes nothing.",
       "input": {
         "type": "object",
         "properties": {
@@ -2240,6 +2593,99 @@
       }
     },
     {
+      "name": "inventory.shortfall.list",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Stock sold past what the books held, oldest first; filter by item, location, status or the move that made it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "settled", "written_off", "reversed"]
+          },
+          "moveId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.shortfall.write_off",
+      "kind": "command",
+      "module": "inventory",
+      "permission": "inventory.write_off",
+      "description": "Give up on a shortfall: its open estimate moves from the stock shortfall clearing account to the stock shortage account, and it can no longer be settled. Writing off twice changes nothing.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shortfallId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "occurredOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["shortfallId", "reason"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inventory.stock.by_lot",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Quantity on hand per lot and location, with expiry and each lot’s share of the item’s value. Lots with nothing left are left out unless includeEmpty is true.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "lotId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          },
+          "includeEmpty": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.stock.count",
       "kind": "command",
       "module": "inventory",
@@ -2267,6 +2713,11 @@
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
                 },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
                 "unitCost": {
                   "type": "object",
                   "properties": {
@@ -2282,6 +2733,15 @@
                   },
                   "required": ["amount", "currency"],
                   "additionalProperties": false
+                },
+                "lot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "expiresOn": {
+                  "type": "string",
+                  "format": "date"
                 }
               },
               "required": ["itemId", "counted"],
@@ -2309,11 +2769,35 @@
       }
     },
     {
+      "name": "inventory.stock.expiring",
+      "kind": "query",
+      "module": "inventory",
+      "permission": "inventory.read",
+      "description": "Lots with stock that expire within the given number of days from today, earliest first, including lots that have already expired (marked expired). Optionally for one location.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "locationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191
+          }
+        },
+        "required": ["days"],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "inventory.stock.issue",
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. Idempotent on idempotencyKey.",
+      "description": "Take stock out of a location at its moving-average cost. Debits debitAccountId, or cost of goods sold, and credits inventory. With shortfall: \"record\" a line that asks for more than is there takes what is there and records the rest as a shortfall, instead of failing. Idempotent on idempotencyKey.",
       "input": {
         "type": "object",
         "properties": {
@@ -2335,9 +2819,42 @@
                 "quantity": {
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "lots": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lotId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 191
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                      }
+                    },
+                    "required": ["lotId", "quantity"],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 200
+                },
+                "pick": {
+                  "type": "string",
+                  "enum": ["fefo", "fifo"]
+                },
+                "allowExpired": {
+                  "type": "boolean"
                 }
               },
-              "required": ["itemId", "quantity"],
+              "required": ["itemId"],
               "additionalProperties": false
             },
             "minItems": 1,
@@ -2347,6 +2864,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 191
+          },
+          "shortfall": {
+            "type": "string",
+            "enum": ["reject", "record"]
           },
           "occurredOn": {
             "type": "string",
@@ -2418,6 +2939,11 @@
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
                 },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
                 "unitCost": {
                   "type": "object",
                   "properties": {
@@ -2433,6 +2959,15 @@
                   },
                   "required": ["amount", "currency"],
                   "additionalProperties": false
+                },
+                "lot": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "expiresOn": {
+                  "type": "string",
+                  "format": "date"
                 }
               },
               "required": ["itemId", "quantity", "unitCost"],
@@ -2469,7 +3004,7 @@
       "kind": "command",
       "module": "inventory",
       "permission": "inventory.write",
-      "description": "Move stock between locations. Value is unchanged, so nothing posts to the ledger. Idempotent on idempotencyKey.",
+      "description": "Move stock between locations. Value is unchanged, so nothing posts to the ledger. With shortfall: \"record\", a line the source cannot fill moves what it holds and records the rest as a shortfall there. Idempotent on idempotencyKey.",
       "input": {
         "type": "object",
         "properties": {
@@ -2496,13 +3031,50 @@
                 "quantity": {
                   "type": "string",
                   "pattern": "^-?\\d+(\\.\\d+)?$"
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "lots": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lotId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 191
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "pattern": "^-?\\d+(\\.\\d+)?$"
+                      }
+                    },
+                    "required": ["lotId", "quantity"],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 200
+                },
+                "pick": {
+                  "type": "string",
+                  "enum": ["fefo", "fifo"]
+                },
+                "allowExpired": {
+                  "type": "boolean"
                 }
               },
-              "required": ["itemId", "quantity"],
+              "required": ["itemId"],
               "additionalProperties": false
             },
             "minItems": 1,
             "maxItems": 500
+          },
+          "shortfall": {
+            "type": "string",
+            "enum": ["reject", "record"]
           },
           "occurredOn": {
             "type": "string",
@@ -3722,7 +4294,7 @@
       "kind": "command",
       "module": "settings",
       "permission": "settings.write",
-      "description": "Store a JSON value under a key for this tenant.",
+      "description": "Store a JSON value under a key for this tenant. A module that owns a key may refuse a value it cannot accept.",
       "input": {
         "type": "object",
         "properties": {

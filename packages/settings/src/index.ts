@@ -3,6 +3,7 @@
  *
  * @module @pimacore/settings
  */
+export { type SettingGuard, settingGuardApi } from './guard'
 export * from './operations'
 export { settingsTables } from './schema'
 export {

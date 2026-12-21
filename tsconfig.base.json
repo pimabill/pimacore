@@ -34,6 +34,7 @@
       "@pimacore/documents": ["packages/documents/src/index.ts"],
       "@pimacore/payments": ["packages/payments/src/index.ts"],
       "@pimacore/inventory": ["packages/inventory/src/index.ts"],
+      "@pimacore/manufacturing": ["packages/manufacturing/src/index.ts"],
       "@pimacore/approvals": ["packages/approvals/src/index.ts"],
       "@pimacore/settings": ["packages/settings/src/index.ts"],
       "@pimacore/http": ["packages/http/src/index.ts"],

@@ -52,6 +52,20 @@ describe('inventory on sqlite', () => {
     }
   })
 
+  it('keeps stock of goods only, never of a service', async () => {
+    const { erp, db } = await bootInventory()
+    try {
+      const ctx = storeCtx()
+      const shop = await setUpShop(erp, ctx)
+      await expect(erp.inventory.track(ctx, shop.items.support)).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        details: { itemId: shop.items.support, kind: 'service' },
+      })
+    } finally {
+      await db.close()
+    }
+  })
+
   it('leaves untracked items and other document types alone', async () => {
     const { erp, db } = await bootInventory()
     try {
@@ -89,15 +103,20 @@ describe('typed operations', () => {
       'inventory.location.create',
       'inventory.location.list',
       'inventory.item.track',
+      'inventory.item.set_tracking',
       'inventory.item.list',
       'inventory.stock.receive',
       'inventory.stock.issue',
       'inventory.stock.transfer',
       'inventory.stock.count',
       'inventory.stock.levels',
+      'inventory.stock.by_lot',
+      'inventory.stock.expiring',
       'inventory.move.reverse',
       'inventory.move.list',
       'inventory.move.get',
+      'inventory.shortfall.list',
+      'inventory.shortfall.write_off',
       'inventory.verify',
     ]
     const { erp, db } = await bootInventory()

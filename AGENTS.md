@@ -30,7 +30,7 @@ Live engines: set `PIMACORE_TEST_PG_URL` and `PIMACORE_TEST_MYSQL_URL` (e.g. `po
 - **State changes** are commands (`defineCommand`) with an input schema (`s`), a declared permission, and `cx.audit(...)`, or `cx.unchanged(reason)` on paths that write nothing.
 - **Migrations are append-only.** Never edit a released step; add a new one and run `pnpm migrations:lock`.
 - **Errors** are `ErpError` with a stable `code` and a specific `fix`. Use `retryable: true` only when retrying the whole host transaction is correct.
-- **Locking order** when a command locks rows across modules: period → payment → document → approval request → accounts sorted by id.
+- **Locking order** when a command locks rows across modules: period → payment → document → approval request → accounts sorted by id. Inside inventory: the `inventory_item` row, then `inventory_lot_balance` rows sorted by `(location_id, lot_id)`.
 - **Strict types**: no `any`, no non-null assertions (Biome enforces both).
 - **Tests**: a bug fix starts with a failing test. Shared engine helpers live in `@pimacore/test-kit`.
 - **Events**: react inside the transaction with a manifest `on` handler (listed in `listensTo`); deliver to other systems through the outbox relay.

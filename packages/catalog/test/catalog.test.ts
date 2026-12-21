@@ -28,6 +28,40 @@ describe('catalog service', () => {
     expect(await erp.audit.verify(ctx)).toMatchObject({ valid: true })
   })
 
+  it('tells goods from services', async () => {
+    const booted = await bootCatalog()
+    expect(booted).not.toBeNull()
+    const { catalog } = booted
+    const ctx = catalogCtx()
+    const kit = await catalog.create(ctx, {
+      code: 'KIT',
+      name: 'Starter kit',
+      unit: 'kit',
+      unitPrice: Money.of(95_000n, 'UGX'),
+    })
+    expect(kit.kind).toBe('goods')
+    const hour = await catalog.create(ctx, {
+      code: 'HOUR',
+      name: 'Engineering hour',
+      unit: 'hour',
+      unitPrice: Money.of(150_000n, 'UGX'),
+      kind: 'service',
+    })
+    expect(hour.kind).toBe('service')
+    expect((await catalog.list(ctx, { kind: 'goods' })).map((i) => i.code)).toEqual(['KIT'])
+    expect((await catalog.list(ctx, { kind: 'service' })).map((i) => i.code)).toEqual(['HOUR'])
+    expect((await catalog.update(ctx, kit.id, { kind: 'service' })).kind).toBe('service')
+    await expect(
+      catalog.create(ctx, {
+        code: 'BAD',
+        name: 'Bad',
+        unit: 'ea',
+        unitPrice: Money.of(1n, 'UGX'),
+        kind: 'thing' as 'goods',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('rejects duplicate codes, missing items and permissionless actors', async () => {
     const booted = await bootCatalog()
     expect(booted).not.toBeNull()

@@ -1,4 +1,8 @@
+import { audit } from '@pimacore/audit'
+import { defineModule, ErpError, provide } from '@pimacore/core'
+import { bootErp, openSqlite } from '@pimacore/test-kit'
 import { describe, expect, it } from 'vitest'
+import { settingGuardApi, settings } from '../src/index'
 import { bootSettings, settingsCtx } from './boot'
 
 describe('settings service', () => {
@@ -53,5 +57,44 @@ describe('settings service', () => {
     await expect(settings.nextNumber(settingsCtx(), 'bad series!')).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     })
+  })
+
+  it('asks the module that owns a key before storing a value, and leaves other keys alone', async () => {
+    const checked: string[] = []
+    const guard = defineModule({
+      id: 'guard',
+      version: '0.1.0',
+      services: {},
+      provides: [
+        provide(settingGuardApi, () => ({
+          check: async (_ctx, key, value) => {
+            checked.push(key)
+            if (key === 'guarded.mode' && value !== 'safe') {
+              throw new ErpError({
+                code: 'INVALID_INPUT',
+                message: 'guarded.mode must be safe.',
+                fix: 'Set guarded.mode to safe.',
+              })
+            }
+          },
+        })),
+      ],
+    })
+    const erp = await bootErp({ db: openSqlite(), modules: [audit(), settings(), guard] })
+    const ctx = settingsCtx()
+
+    await expect(erp.settings.set(ctx, 'guarded.mode', 'wild')).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+    expect(await erp.settings.get(ctx, 'guarded.mode')).toBeNull()
+    await erp.settings.set(ctx, 'guarded.mode', 'safe')
+    await erp.settings.set(ctx, 'ui.theme', 'dark')
+    expect(await erp.settings.get(ctx, 'guarded.mode')).toBe('safe')
+    expect(await erp.settings.get(ctx, 'ui.theme')).toBe('dark')
+
+    // Saying again what is already stored changes nothing, so the guard is not asked.
+    const asked = checked.length
+    await erp.settings.set(ctx, 'guarded.mode', 'safe')
+    expect(checked.length).toBe(asked)
   })
 })

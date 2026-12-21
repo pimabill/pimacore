@@ -189,6 +189,35 @@ describe('invoice draft', () => {
     expect(copy.lines.map((line) => line.accountId ?? null)).toEqual(['acc_training', null])
   })
 
+  it('carries a bill line’s lot and expiry into the request, and leaves them out when empty', () => {
+    let draft = createInvoiceDraft({
+      type: 'bill',
+      currency: 'USD',
+      partyId: 'p1',
+      lines: 0,
+      locale: 'en-US',
+      occurredOn: '2026-03-01',
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Amoxicillin', unitPrice: '10', lot: ' AX-1 ', expiresOn: '2027-03-31' },
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Gauze', unitPrice: '2', lot: 'G-1', expiresOn: '' },
+    })
+    draft = invoiceDraftReducer(draft, {
+      type: 'addLine',
+      line: { description: 'Work', unitPrice: '20', lot: '  ' },
+    })
+    const request = draftToRequest(draft, { idempotencyKey: 'k' })
+    expect(request.lines[0]).toMatchObject({ lot: 'AX-1', expiresOn: '2027-03-31' })
+    expect(request.lines[1]).toMatchObject({ lot: 'G-1' })
+    expect(request.lines[1]).not.toHaveProperty('expiresOn')
+    expect(request.lines[2]).not.toHaveProperty('lot')
+    expect(request.lines[2]).not.toHaveProperty('expiresOn')
+  })
+
   it('previews a draft as a document, leaving out lines not yet readable', () => {
     let draft = createInvoiceDraft({
       currency: 'USD',

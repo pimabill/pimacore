@@ -1,0 +1,6 @@
+---
+"@pimacore/inventory": minor
+"pimacore": minor
+---
+
+Sales can be accepted past stock and the shortage flagged, for tills that sell offline. `inventory.stock.issue` and `inventory.stock.transfer` take `shortfall: 'reject' | 'record'`; `'reject'` (the default) behaves as before. With `'record'`, what is in stock is taken by the usual rules and the rest becomes a shortfall: a separate record valued at the item's current cost, booked to cost of sale against the new stock shortfall clearing account (`inventory.shortfall_clearing_account_id`), so lots, layers and balances never go negative. The next receipt of the item at that location settles open shortfalls oldest first, books the difference from the estimate to cost of sale, and stocks the rest; bills and production orders settle them too. `erp.inventory.shortfalls.list` shows them, and `shortfalls.writeOff` (permission `inventory.write_off`, account `inventory.shortage_account_id`) gives up on one. `inventory.shortfall.recorded`, `inventory.shortfall.settled` and `inventory.shortfall.written_off` are emitted. Reversing a move undoes its shortfalls and settlements, and `verify` reports `shortfall_mismatch` when the clearing account disagrees with the open shortfalls. Set `inventory.document_shortfall` to `record` to let invoices sell past stock the same way. Run `erp.migrate()` after upgrading.

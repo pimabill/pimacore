@@ -16,6 +16,7 @@ import {
   settingsQueries,
 } from './operations'
 import { settingsTables } from './schema'
+import { parseSetting, SettingsStore } from './store'
 
 /** Tenant preferences and number series. Every method runs a command or query. */
 export interface SettingsService {
@@ -28,7 +29,7 @@ export interface SettingsService {
 
 /** What other modules may call: reads that the caller's own operation already authorized. */
 export interface SettingsInternal {
-  get(ctx: Ctx, key: string): Promise<unknown>
+  get(ctx: Ctx, key: string, current?: boolean): Promise<unknown>
 }
 
 export const settingsApi = token<SettingsInternal>('settings')
@@ -53,7 +54,11 @@ export function settings(): ModuleManifest<{
     services: { settings: createSettingsService },
     provides: [
       provide(settingsApi, (runtime) => ({
-        get: (ctx, key) => runtime.runInternal(getSetting, ctx, { key }),
+        get: async (ctx, key, current = false) => {
+          if (!current) return runtime.runInternal(getSetting, ctx, { key })
+          const row = await (await SettingsStore.open(runtime, ctx)).get(key, true)
+          return row === undefined ? null : parseSetting(row)
+        },
       })),
     ],
     commands: settingsCommands,

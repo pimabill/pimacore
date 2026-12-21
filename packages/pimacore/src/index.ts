@@ -43,6 +43,8 @@ export type * from '@pimacore/inventory'
 export { INSUFFICIENT_STOCK, inventory } from '@pimacore/inventory'
 export type * from '@pimacore/ledger'
 export { ledger } from '@pimacore/ledger'
+export type * from '@pimacore/manufacturing'
+export { BOM_CYCLE, manufacturing } from '@pimacore/manufacturing'
 export type * from '@pimacore/parties'
 export { parties } from '@pimacore/parties'
 export type * from '@pimacore/payments'
@@ -64,12 +66,18 @@ export {
   kernelMigrations,
   migrationsFromModules,
   mysqlExecutor,
+  mysqlPoolTransactions,
   nodeSqliteExecutor,
+  nodeSqliteTransactions,
   outboxMigrations,
+  pgClientTransactions,
   pgExecutor,
+  pgPoolTransactions,
+  prismaTransactions,
   rollbackMigrations,
   runMigrations,
   sqliteExecutor,
+  sqliteTransactions,
 } from '@pimacore/storage'
 
 /**
@@ -84,6 +92,7 @@ export type PimaCoreOperations = import('@pimacore/approvals').ApprovalsOperatio
   import('@pimacore/fields').FieldsOperations &
   import('@pimacore/inventory').InventoryOperations &
   import('@pimacore/ledger').LedgerOperations &
+  import('@pimacore/manufacturing').ManufacturingOperations &
   import('@pimacore/parties').PartiesOperations &
   import('@pimacore/payments').PaymentsOperations &
   import('@pimacore/settings').SettingsOperations
@@ -152,6 +161,10 @@ export async function createErp<const M extends readonly ModuleManifest[]>(
     ...(options.clock === undefined ? {} : { clock: options.clock }),
     ...(options.tenancy === undefined ? {} : { tenancy: options.tenancy }),
     ...(options.config === undefined ? {} : { config: options.config }),
+    ...(options.transactions === undefined ? {} : { transactions: options.transactions }),
+    ...(options.outsideTransaction === undefined
+      ? {}
+      : { outsideTransaction: options.outsideTransaction }),
   })
 
   const guards = (options.config?.profile ?? 'full') !== 'guardless'

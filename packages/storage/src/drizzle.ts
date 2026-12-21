@@ -12,7 +12,13 @@
  * })
  * ```
  */
-import { type DialectKind, ErpError, knownErrorCodes, type SqlExecutor } from '@pimacore/core'
+import {
+  type DialectKind,
+  ErpError,
+  knownErrorCodes,
+  type SqlExecutor,
+  type TransactionRunner,
+} from '@pimacore/core'
 import { DrizzleQueryError, type SQL, sql } from 'drizzle-orm'
 
 /**
@@ -174,5 +180,24 @@ export function drizzleExecutor(handle: DrizzleLikeDatabase, dialect: DialectKin
       const result = await unwrapped(async () => execute(toDrizzleSql(text, params, dialect)))
       return { affected: affectedOf(result, dialect) }
     },
+  }
+}
+
+/** A Drizzle database that opens transactions: `db.transaction(async (tx) => ...)`. */
+export interface DrizzleLikeTransactionDatabase {
+  transaction<T>(run: (tx: DrizzleLikeDatabase) => Promise<T>): Promise<T>
+}
+
+/**
+ * A runner over `db.transaction`, which Drizzle commits or rolls back itself.
+ * Not for `better-sqlite3` through Drizzle, whose `transaction` is synchronous:
+ * use `sqliteTransactions(database)` on the raw database there.
+ */
+export function drizzleTransactions(
+  db: DrizzleLikeTransactionDatabase,
+  dialect: DialectKind,
+): TransactionRunner {
+  return {
+    transaction: (run) => db.transaction((tx) => run(drizzleExecutor(tx, dialect))),
   }
 }

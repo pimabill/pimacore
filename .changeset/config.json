@@ -15,6 +15,7 @@
       "@pimacore/documents",
       "@pimacore/payments",
       "@pimacore/inventory",
+      "@pimacore/manufacturing",
       "@pimacore/approvals",
       "@pimacore/settings",
       "@pimacore/http",

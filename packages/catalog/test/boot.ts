@@ -1,7 +1,7 @@
 import { audit } from '@pimacore/audit'
 import type { Ctx, Erp, SqlExecutor } from '@pimacore/core'
 import { parties } from '@pimacore/parties'
-import { bootErp, openSqlite } from '@pimacore/test-kit'
+import { bootErp, openSqlite, type TestDatabase } from '@pimacore/test-kit'
 import { type CatalogService, catalog } from '../src/index'
 
 export type CatalogModule = ReturnType<typeof catalog>
@@ -14,8 +14,7 @@ export interface BootedCatalog {
   readonly catalog: CatalogService
 }
 
-export async function bootCatalog(): Promise<BootedCatalog> {
-  const db = openSqlite()
+export async function bootCatalog(db: TestDatabase = openSqlite()): Promise<BootedCatalog> {
   const erp = await bootErp({ db, modules: [audit(), parties(), catalog()] })
   return { executor: db.executor, erp, catalog: erp.catalog }
 }

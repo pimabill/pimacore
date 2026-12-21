@@ -17,7 +17,12 @@ import {
 } from '@pimacore/core'
 import { ledgerApi, type RuleLineInput } from '@pimacore/ledger'
 import { partiesApi } from '@pimacore/parties'
-import { toBigIntValue, toNullableString } from '@pimacore/storage'
+import {
+  isUniqueViolation,
+  toBigIntValue,
+  toNullableIso,
+  toNullableString,
+} from '@pimacore/storage'
 import {
   AGING_TYPES,
   APPROVAL_ENTITY,
@@ -40,6 +45,7 @@ import {
   taxMinor,
 } from './domain'
 import {
+  type DocumentFiscalRow,
   type DocumentLineRow,
   type DocumentRow,
   DocumentsStore,
@@ -57,6 +63,7 @@ import type {
   DocumentsVerifyResult,
   DocumentType,
   PostingRuleSet,
+  RecordFiscalResultInput,
   TaxCode,
 } from './types'
 
@@ -74,6 +81,8 @@ const lineInput = s.object({
   unitPrice: s.money(),
   taxCode: s.string({ max: 32, upperCase: true }).nullable().optional(),
   accountId: s.id().nullable().optional(),
+  lot: s.string({ min: 1, max: 64 }).nullable().optional(),
+  expiresOn: s.date().nullable().optional(),
 })
 
 const documentFields = {
@@ -122,6 +131,8 @@ interface ResolvedLine {
   readonly taxMinor: bigint
   readonly taxCode: string | null
   readonly accountId: string | null
+  readonly lot: string | null
+  readonly expiresOn: string | null
 }
 
 /** The rule role a line's own account replaces, per document type. */
@@ -178,6 +189,24 @@ async function resolveLines(
   const out: ResolvedLine[] = []
   for (const [index, line] of lines.entries()) {
     const accountId = await resolveLineAccount(cx, type, currency, index, line.accountId)
+    const lot = line.lot === undefined || line.lot === null ? null : line.lot.trim()
+    const expiresOn = line.expiresOn ?? null
+    if (lot === '' || (lot === null && expiresOn !== null)) {
+      throw invalidInput(
+        lot === ''
+          ? `Line ${index} has an empty lot code.`
+          : `Line ${index} has an expiry date but no lot, and an expiry date belongs to a lot.`,
+        { path: `lines[${index}].lot` },
+        'Give the lot code, or remove the expiry date.',
+      )
+    }
+    if (lot !== null && (type !== 'bill' || line.itemId === undefined || line.itemId === null)) {
+      throw invalidInput(
+        `Line ${index} names a lot, which only a bill line for a catalog item can do, since a lot is stock being received.`,
+        { path: `lines[${index}].lot` },
+        'Remove lot and expiresOn, or name the item on a bill line.',
+      )
+    }
     if (line.unitPrice.currency !== currency) {
       throw new ErpError({
         code: knownErrorCodes.INVALID_INPUT,
@@ -217,6 +246,8 @@ async function resolveLines(
       taxMinor: tax,
       taxCode,
       accountId,
+      lot,
+      expiresOn,
     })
   }
   return out
@@ -243,6 +274,8 @@ async function insertLines(
       tax_code: line.taxCode,
       sort_order: BigInt(index),
       account_id: line.accountId,
+      lot: line.lot,
+      expires_on: line.expiresOn,
     }
     await store.table('document_line').insert(lineRow)
   }
@@ -256,6 +289,8 @@ function lineKey(line: {
   unitPriceMinor: bigint
   taxCode: string | null
   accountId: string | null
+  lot: string | null
+  expiresOn: string | null
 }): string {
   return JSON.stringify([
     line.description,
@@ -264,6 +299,8 @@ function lineKey(line: {
     line.unitPriceMinor.toString(),
     line.taxCode,
     line.accountId,
+    line.lot,
+    line.expiresOn,
   ])
 }
 
@@ -309,6 +346,10 @@ async function createRow(
       ...(line.accountId === undefined || line.accountId === null
         ? {}
         : { accountId: line.accountId }),
+      // Likewise: only when given.
+      ...(line.lot === undefined || line.lot === null
+        ? {}
+        : { lot: line.lot.trim(), expiresOn: line.expiresOn ?? null }),
     })),
     metadata,
   })
@@ -761,6 +802,8 @@ export const updateDocument = defineCommand({
           unitPriceMinor: toBigIntValue(line.unit_price_minor),
           taxCode: toNullableString(line.tax_code),
           accountId: toNullableString(line.account_id),
+          lot: toNullableString(line.lot),
+          expiresOn: toNullableString(line.expires_on),
         }),
       )
       const after = resolved.map((line) =>
@@ -955,6 +998,15 @@ export const voidDocument = defineCommand({
       })
     }
     assertTransition(row.id, statusOf(row), 'void', 'voided')
+    const signed = (await store.fiscalRows(row.id)).filter((record) => record.status === 'signed')
+    if (signed.length > 0) {
+      throw new ErpError({
+        code: DOCUMENT_FISCALISED,
+        message: `Document ${documentLabel(row)} is signed by ${signed.map((record) => record.authority).join(', ')} and cannot be voided.`,
+        fix: 'Issue a credit note for the document instead, and record its result the same way.',
+        details: { documentId: row.id, authorities: signed.map((record) => record.authority) },
+      })
+    }
     if (row.status === 'pending_approval') {
       const request = await approvals.latest(cx.ctx, APPROVAL_ENTITY, row.id)
       if (request !== null)
@@ -995,6 +1047,200 @@ export const voidDocument = defineCommand({
     return store.summary(next)
   },
 })
+
+export const DOCUMENT_FISCALISED = 'DOCUMENT_FISCALISED'
+export const FISCAL_TRANSITION_INVALID = 'FISCAL_TRANSITION_INVALID'
+
+const FISCAL_STATUSES = ['pending', 'signed', 'failed'] as const
+const FISCAL_POSTED: readonly DocumentStatus[] = ['posted', 'partially_paid', 'paid']
+
+interface FiscalValues {
+  status: string
+  fiscal_number: string | null
+  verification_code: string | null
+  qr_payload: string | null
+  device_id: string | null
+  signed_at: string | null
+  error_code: string | null
+  error_message: string | null
+}
+
+export const recordFiscalResult = defineCommand({
+  name: 'documents.fiscal.record',
+  permission: 'documents.fiscal',
+  description:
+    "Record a fiscal authority's answer for a posted document: pending, signed or failed. One record per document and authority; a failed one can go back to pending for a retry, and a signed one is final. A document with a signed record cannot be voided.",
+  input: s.object({
+    documentId: s.id(),
+    authority: s.string({ min: 1, max: 64 }),
+    status: s.enum(FISCAL_STATUSES),
+    fiscalNumber: s.string({ min: 1, max: 191 }).optional(),
+    verificationCode: s.string({ min: 1, max: 191 }).optional(),
+    qrPayload: s.string({ min: 1, max: 4000 }).optional(),
+    deviceId: s.string({ min: 1, max: 191 }).optional(),
+    signedAt: s.string({ min: 1, max: 40 }).optional(),
+    errorCode: s.string({ min: 1, max: 64 }).optional(),
+    errorMessage: s.string({ min: 1, max: 1000 }).optional(),
+  }),
+  async handler(cx, input): Promise<DocumentSummary> {
+    const store = await DocumentsStore.open(cx.runtime, cx.ctx)
+    const row = await store.document(input.documentId, true)
+    if (!FISCAL_POSTED.includes(statusOf(row))) {
+      throw new ErpError({
+        code: knownErrorCodes.CONFLICT,
+        message: `Document ${documentLabel(row)} is ${row.status}; only a posted document has a fiscal result.`,
+        fix: 'Record the result after the document is posted (on document.posted), and not for a voided document.',
+        details: { documentId: row.id, status: row.status },
+      })
+    }
+    const now = cx.runtime.clock.now().toISOString()
+    const next = fiscalValues(input)
+    const stored = { ...next, signed_at: next.signed_at ?? (next.status === 'signed' ? now : null) }
+    const existing = await store
+      .table('document_fiscal')
+      .select()
+      .where('document_id', '=', row.id)
+      .where('authority', '=', input.authority)
+      .executeTakeFirst()
+    if (existing === undefined) {
+      try {
+        await store.table('document_fiscal').insert({
+          document_id: row.id,
+          authority: input.authority,
+          ...stored,
+          updated_at: now,
+        })
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error
+        throw new ErpError({
+          code: knownErrorCodes.RETRYABLE_CONFLICT,
+          message: `A concurrent change recorded a fiscal result for document ${row.id} and ${input.authority}.`,
+          fix: 'Retry the whole transaction.',
+          retryable: true,
+          details: { documentId: row.id, authority: input.authority },
+        })
+      }
+      cx.audit({
+        action: 'document.fiscal_recorded',
+        entityType: 'document',
+        entityId: row.id,
+        changes: {
+          authority: { from: null, to: input.authority },
+          status: { from: null, to: next.status },
+        },
+      })
+      return store.summary(row)
+    }
+    if (sameFiscal(existing, next)) {
+      cx.unchanged('the same result is already recorded')
+      return store.summary(row)
+    }
+    if (
+      existing.status === 'signed' ||
+      (existing.status === 'failed' && next.status === 'signed')
+    ) {
+      throw new ErpError({
+        code: FISCAL_TRANSITION_INVALID,
+        message: `The ${input.authority} record of document ${documentLabel(row)} is ${existing.status} and cannot become ${next.status}.`,
+        fix:
+          existing.status === 'signed'
+            ? 'A signed record is final. Issue a credit note to correct the document.'
+            : 'Record it as pending first, then as signed once the authority answers.',
+        details: {
+          documentId: row.id,
+          authority: input.authority,
+          from: existing.status,
+          to: next.status,
+        },
+      })
+    }
+    const updated = await store
+      .table('document_fiscal')
+      .update()
+      .set({ ...stored, updated_at: now })
+      .where('document_id', '=', row.id)
+      .where('authority', '=', input.authority)
+      .where('status', '=', existing.status)
+      .execute()
+    if (updated[0] === undefined || updated[0].numUpdatedRows === 0n) {
+      throw new ErpError({
+        code: knownErrorCodes.RETRYABLE_CONFLICT,
+        message: `The ${input.authority} record of document ${row.id} changed while it was being updated.`,
+        fix: 'Retry the whole transaction.',
+        retryable: true,
+        details: { documentId: row.id, authority: input.authority },
+      })
+    }
+    cx.audit({
+      action: 'document.fiscal_recorded',
+      entityType: 'document',
+      entityId: row.id,
+      changes: {
+        authority: { from: input.authority, to: input.authority },
+        status: { from: existing.status, to: next.status },
+      },
+    })
+    return store.summary(row)
+  },
+})
+
+function fiscalValues(input: RecordFiscalResultInput): FiscalValues {
+  const refuse = (field: string, why: string): never => {
+    throw invalidInput(`${field} ${why}.`, { field, status: input.status })
+  }
+  const stray = (fields: Record<string, string | undefined>, allowed: string): void => {
+    for (const [field, value] of Object.entries(fields)) {
+      if (value !== undefined)
+        refuse(field, `is not recorded for a ${input.status} result; ${allowed}`)
+    }
+  }
+  const proof = {
+    fiscalNumber: input.fiscalNumber,
+    verificationCode: input.verificationCode,
+    qrPayload: input.qrPayload,
+    signedAt: input.signedAt,
+  }
+  const failure = { errorCode: input.errorCode, errorMessage: input.errorMessage }
+  let signedAt: string | null = null
+  if (input.status === 'signed') {
+    if (input.fiscalNumber === undefined) refuse('fiscalNumber', 'is required for a signed result')
+    stray(failure, 'send it with a failed result')
+    if (input.signedAt !== undefined) {
+      const parsed = new Date(input.signedAt)
+      if (Number.isNaN(parsed.getTime())) refuse('signedAt', 'must be an ISO 8601 date and time')
+      signedAt = parsed.toISOString()
+    }
+  } else if (input.status === 'failed') {
+    if (input.errorCode === undefined) refuse('errorCode', 'is required for a failed result')
+    stray(proof, 'send it with a signed result')
+  } else {
+    stray({ ...proof, ...failure }, 'send it with a signed or failed result')
+  }
+  return {
+    status: input.status,
+    fiscal_number: input.fiscalNumber ?? null,
+    verification_code: input.verificationCode ?? null,
+    qr_payload: input.qrPayload ?? null,
+    device_id: input.deviceId ?? null,
+    signed_at: signedAt,
+    error_code: input.errorCode ?? null,
+    error_message: input.errorMessage ?? null,
+  }
+}
+
+/** Whether a stored record already says what `next` would store. A signed time is compared only when the caller gave one. */
+function sameFiscal(existing: DocumentFiscalRow, next: FiscalValues): boolean {
+  return (
+    existing.status === next.status &&
+    toNullableString(existing.fiscal_number) === next.fiscal_number &&
+    toNullableString(existing.verification_code) === next.verification_code &&
+    toNullableString(existing.qr_payload) === next.qr_payload &&
+    toNullableString(existing.device_id) === next.device_id &&
+    toNullableString(existing.error_code) === next.error_code &&
+    toNullableString(existing.error_message) === next.error_message &&
+    (next.signed_at === null || toNullableIso(existing.signed_at) === next.signed_at)
+  )
+}
 
 export const applyAllocation = defineCommand({
   name: 'documents.allocation.apply',
@@ -1243,6 +1489,7 @@ export const documentsCommands = [
   approveDocument,
   postDocument,
   voidDocument,
+  recordFiscalResult,
   applyAllocation,
 ]
 

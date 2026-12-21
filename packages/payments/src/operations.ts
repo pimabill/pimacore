@@ -18,7 +18,7 @@ import { documentsApi } from '@pimacore/documents'
 import { ledgerApi } from '@pimacore/ledger'
 import { partiesApi } from '@pimacore/parties'
 import { settingsApi } from '@pimacore/settings'
-import { toBigIntValue } from '@pimacore/storage'
+import { toBigIntValue, toNullableString } from '@pimacore/storage'
 import { allocationLines, paymentLines, requestHash, statusOf } from './domain'
 import {
   type PaymentAllocationRow,
@@ -45,6 +45,26 @@ export const paymentDeps = {
   documents: documentsApi,
   parties: partiesApi,
 } as const
+
+/** How a recorded payment reads in the ledger: who, how, and the reference when there is one. */
+function recordMemo(
+  direction: 'in' | 'out',
+  party: string,
+  method: string,
+  reference: string | null,
+): string {
+  const head = `${direction === 'in' ? 'Receipt from' : 'Payment to'} ${party} by ${method.replace('_', ' ')}`
+  return (reference === null ? head : `${head} · ${reference}`).slice(0, 500)
+}
+
+/** How an allocation reads in the ledger: the payment, by its reference when there is one, and the document. */
+function allocationMemo(direction: string, reference: string | null, document: string): string {
+  const kind = direction === 'in' ? 'Receipt' : 'Payment'
+  return `${reference === null ? kind : `${kind} ${reference}`} allocated to ${document}`.slice(
+    0,
+    500,
+  )
+}
 
 async function settingId(ctx: Ctx, cx: CommandContext, key: string): Promise<string | null> {
   const settings = optionalDep(cx.runtime, settingsApi)
@@ -110,7 +130,7 @@ export function paymentOperations(options: PaymentsModuleOptions = {}) {
       const method = input.method ?? 'bank'
       const reference =
         input.reference !== undefined && input.reference.length > 0 ? input.reference : null
-      await parties.get(cx.ctx, input.partyId)
+      const party = await parties.get(cx.ctx, input.partyId)
       const accounts = await resolveAccounts(cx, options, {
         method,
         ...(input.accountId === undefined ? {} : { accountId: input.accountId }),
@@ -154,7 +174,7 @@ export function paymentOperations(options: PaymentsModuleOptions = {}) {
           series: 'PAY',
           source: { type: 'payment', id: paymentId },
           idempotencyKey: journalKey,
-          memo: `${input.direction === 'in' ? 'Receipt' : 'Payment'} ${method}`,
+          memo: recordMemo(input.direction, party.displayName, method, reference),
         })
         .catch((error: unknown) => {
           // No payment holds this key yet, so a journal already under it was
@@ -280,11 +300,22 @@ export const allocatePayment = defineCommand({
     }
 
     const documentIds = [...byDocument.keys()].sort()
-    const settled: { documentId: string; amount: Money; settlementAccountId: string }[] = []
+    const settled: {
+      documentId: string
+      label: string
+      amount: Money
+      settlementAccountId: string
+    }[] = []
     for (const documentId of documentIds) {
       const amount = Money.of(byDocument.get(documentId) ?? 0n, currency)
       const applied = await documents.applyAllocation(cx.ctx, documentId, amount, payment.party_id)
-      settled.push({ documentId, amount, settlementAccountId: applied.settlementAccountId })
+      const { series, number } = applied.document
+      settled.push({
+        documentId,
+        label: number === null ? series : `${series}-${number}`,
+        amount,
+        settlementAccountId: applied.settlementAccountId,
+      })
     }
     const now = cx.runtime.clock.now()
     for (const entry of settled) {
@@ -301,7 +332,7 @@ export const allocatePayment = defineCommand({
         series: 'PAY',
         source: { type: 'payment', id: payment.id },
         idempotencyKey: `payment-alloc:${allocationId}`,
-        memo: `Allocation of payment ${payment.id} to document ${entry.documentId}`,
+        memo: allocationMemo(payment.direction, toNullableString(payment.reference), entry.label),
       })
       const row: PaymentAllocationRow = {
         tenant_id: store.tenantId,

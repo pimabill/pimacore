@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/ledger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Accounts, journals, periods, balances, snapshots and reports",
   "keywords": [
     "typescript",

@@ -1,5 +1,24 @@
 # @pimacore/catalog
 
+## 0.2.0
+
+### Minor Changes
+
+- 52bb6f6: Catalog items have a `kind`: `'goods'` (the default) or `'service'`. Create, update and list take it, and `catalog.item.list` can return only one kind. Inventory refuses to track a service, which has no stock. Run `erp.migrate()` after upgrading: existing items become goods.
+- 4c4bf17: Items can be counted in more than one unit. `catalog.defineItemUnit` says how many of the item's base unit one bag, box or gram holds, `catalog.removeItemUnit` removes it, and `catalog.toBase` converts a quantity exactly, failing with `UNIT_UNKNOWN` or `QUANTITY_PRECISION` when it cannot. Inventory receipt, issue, transfer and count lines take an optional `unit`; stock stays in the base unit, and each move line returns `enteredUnit` and `enteredQuantity`. A unit used by a move cannot be removed (`UNIT_IN_USE`). Run `erp.migrate()` after upgrading.
+
+### Patch Changes
+
+- Updated dependencies [fb92254]
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/core@0.2.0
+  - @pimacore/storage@0.2.0
+  - @pimacore/audit@0.2.0
+  - @pimacore/fields@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

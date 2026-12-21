@@ -1,5 +1,22 @@
 # @pimacore/parties
 
+## 0.2.0
+
+### Patch Changes
+
+- 4baf641: `retryTransaction` runs a whole host transaction again when PimaCore reports a retryable error, with a short pause between attempts.
+  
+  Adding an address or a contact to a party no longer needs the optional fields spelled out: `line2`, `region`, `postalCode` and `label` may be left out.
+- Updated dependencies [fb92254]
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/core@0.2.0
+  - @pimacore/storage@0.2.0
+  - @pimacore/audit@0.2.0
+  - @pimacore/fields@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

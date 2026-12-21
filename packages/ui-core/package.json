@@ -64,7 +64,7 @@
     "@pimacore/ledger": "workspace:*",
     "@pimacore/parties": "workspace:*",
     "@pimacore/test-kit": "workspace:*",
-    "@tanstack/query-core": "^5.108.7",
+    "@tanstack/query-core": "^5.108.9",
     "pimacore": "workspace:*"
   }
 }

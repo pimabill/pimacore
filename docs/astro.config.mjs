@@ -22,6 +22,7 @@ const apiPackages = [
   'documents',
   'payments',
   'inventory',
+  'manufacturing',
   'approvals',
   'parties',
   'catalog',

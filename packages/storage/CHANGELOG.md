@@ -1,5 +1,26 @@
 # @pimacore/storage
 
+## 0.2.0
+
+### Minor Changes
+
+- fb92254: Commands called outside a transaction can now be atomic. `createErp({ transactions })` runs each command on the default handle in a transaction of its own, and `createErp({ outsideTransaction: 'refuse' })` fails such a command with the new `TRANSACTION_REQUIRED` error before it writes anything. Without either, a command that fails half-way on PostgreSQL or MySQL still keeps what it wrote, as before. `@pimacore/storage` adds ready runners: `pgPoolTransactions`, `pgClientTransactions`, `mysqlPoolTransactions`, `sqliteTransactions`, `nodeSqliteTransactions`, `prismaTransactions`, and `drizzleTransactions` from `@pimacore/storage/drizzle`.
+- 4baf641: Drafts can be edited: `documents.updateDraft` (`documents.document.update`) changes a draft's party, dates, lines or metadata and recomputes its totals. A document returned to draft by a rejection can be corrected and submitted again.
+  
+  A document line can name its own `accountId`. Its amount posts there instead of the posting rule's revenue account (invoices, credit notes) or expense account (bills). Run `erp.migrate()` after upgrading: it adds the column for this.
+  
+  `addColumnMigration` adds a column to a released table as a new migration step.
+- 235045d: `drizzleExecutor` from `@pimacore/storage/drizzle` runs PimaCore through a Drizzle database or transaction on PostgreSQL, MySQL or SQLite, so PimaCore's writes commit with the app's own Drizzle writes. It needs `drizzle-orm` 0.44 or later, which stays an optional peer dependency.
+
+### Patch Changes
+
+- 6896fcf: Two requests that record the same payment with one idempotency key at the same moment no longer fail with `IDEMPOTENCY_CONFLICT` on PostgreSQL. The second is refused with a retryable `RETRYABLE_CONFLICT`, and retrying the transaction returns the original payment.
+  
+  Unique-violation and already-exists errors are now recognised when a query builder or ORM wraps the driver error and keeps it as `cause`, so executors built on Drizzle or Prisma get the same conflict handling as the built-in ones.
+- Updated dependencies [fb92254]
+- Updated dependencies [4baf641]
+  - @pimacore/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

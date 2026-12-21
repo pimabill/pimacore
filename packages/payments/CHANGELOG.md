@@ -1,5 +1,31 @@
 # @pimacore/payments
 
+## 0.2.0
+
+### Patch Changes
+
+- 6896fcf: Two requests that record the same payment with one idempotency key at the same moment no longer fail with `IDEMPOTENCY_CONFLICT` on PostgreSQL. The second is refused with a retryable `RETRYABLE_CONFLICT`, and retrying the transaction returns the original payment.
+  
+  Unique-violation and already-exists errors are now recognised when a query builder or ORM wraps the driver error and keeps it as `cause`, so executors built on Drizzle or Prisma get the same conflict handling as the built-in ones.
+- 1962749: Payment journals say what they are. A recorded payment reads like "Receipt from Kampala Teachers SACCO by bank · EFT 0388", and an allocation like "Receipt EFT 0388 allocated to INV-000012", in place of "Receipt bank" and internal ids.
+- Updated dependencies [fb92254]
+- Updated dependencies [4baf641]
+- Updated dependencies [235045d]
+- Updated dependencies [5e20850]
+- Updated dependencies [9ff8e50]
+- Updated dependencies [d38a48b]
+- Updated dependencies [add1fbf]
+- Updated dependencies [4baf641]
+- Updated dependencies [6896fcf]
+- Updated dependencies [4baf641]
+  - @pimacore/core@0.2.0
+  - @pimacore/storage@0.2.0
+  - @pimacore/documents@0.2.0
+  - @pimacore/ledger@0.2.0
+  - @pimacore/settings@0.2.0
+  - @pimacore/parties@0.2.0
+  - @pimacore/audit@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

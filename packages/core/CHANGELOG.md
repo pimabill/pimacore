@@ -1,5 +1,14 @@
 # @pimacore/core
 
+## 0.2.0
+
+### Minor Changes
+
+- fb92254: Commands called outside a transaction can now be atomic. `createErp({ transactions })` runs each command on the default handle in a transaction of its own, and `createErp({ outsideTransaction: 'refuse' })` fails such a command with the new `TRANSACTION_REQUIRED` error before it writes anything. Without either, a command that fails half-way on PostgreSQL or MySQL still keeps what it wrote, as before. `@pimacore/storage` adds ready runners: `pgPoolTransactions`, `pgClientTransactions`, `mysqlPoolTransactions`, `sqliteTransactions`, `nodeSqliteTransactions`, `prismaTransactions`, and `drizzleTransactions` from `@pimacore/storage/drizzle`.
+- 4baf641: `retryTransaction` runs a whole host transaction again when PimaCore reports a retryable error, with a short pause between attempts.
+  
+  Adding an address or a contact to a party no longer needs the optional fields spelled out: `line2`, `region`, `postalCode` and `label` may be left out.
+
 ## 0.1.0
 
 ### Minor Changes

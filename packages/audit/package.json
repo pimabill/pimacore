@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/audit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Append-only audit trail with hashing, anchors, verification and export",
   "keywords": [
     "typescript",

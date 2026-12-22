@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/payments",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Money in and out, allocation to documents, partial and over-payment",
   "keywords": [
     "typescript",

@@ -1,5 +1,15 @@
 # @pimacore/testing
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [2eaaa53]
+  - @pimacore/core@0.2.2
+  - @pimacore/audit@0.2.2
+  - @pimacore/ledger@0.2.2
+  - @pimacore/storage@0.2.2
+
 ## 0.1.2
 
 ### Patch Changes

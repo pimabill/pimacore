@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/fields",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Tenant-scoped custom field definitions and typed values",
   "keywords": [
     "typescript",

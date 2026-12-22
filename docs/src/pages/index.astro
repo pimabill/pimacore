@@ -226,7 +226,12 @@ const modules = [
   {
     name: 'Inventory',
     pkg: 'inventory',
-    text: 'Stock by location at moving-average cost, posted to the ledger and moved by invoices and bills.',
+    text: 'Stock by location with units, lots and expiry, moving-average or FIFO cost and shortfalls, posted to the ledger and moved by invoices and bills.',
+  },
+  {
+    name: 'Manufacturing',
+    pkg: 'manufacturing',
+    text: 'Versioned bills of materials with sub-assemblies, and production orders that turn components into finished goods at their true cost.',
   },
   {
     name: 'Approvals',
@@ -254,6 +259,28 @@ const modules = [
     text: 'Typed custom fields on any record, validated and audited.',
   },
   { name: 'Settings', pkg: 'settings', text: 'Typed settings per tenant.' },
+]
+
+/* The release's headline changes, by what a developer would look for. */
+const news = [
+  {
+    head: 'Stock you can trust',
+    text: 'Units of measure, stock lots and expiry, FIFO costing, and shortfalls that record a sale past stock instead of refusing it.',
+    href: 'guides/inventory/',
+    link: 'Inventory guide',
+  },
+  {
+    head: 'Make things',
+    text: 'Bills of materials with sub-assemblies and scrap, and production orders with waste, overhead and lots.',
+    href: 'guides/manufacturing/',
+    link: 'Production guide',
+  },
+  {
+    head: 'Safer to call',
+    text: 'Fiscal results on documents, for EFRIS and similar. Commands that are atomic even outside a host transaction.',
+    href: 'concepts/transactions/',
+    link: 'Your transaction',
+  },
 ]
 
 const extras = [
@@ -548,7 +575,7 @@ const jsonLd = [
       <div class="section-head">
         <div>
           <p class="code-label"><b>5000</b> Modules</p>
-          <h2>Ten modules, and what you build on them.</h2>
+          <h2>Eleven modules, and what you build on them.</h2>
         </div>
         <p>
           <code>pimacore</code> brings them all under one import. Or depend on single <code>@pimacore/*</code>
@@ -562,6 +589,16 @@ const jsonLd = [
             <span class="module-pkg">@pimacore/{m.pkg}</span>
             <span class="module-text">{m.text}</span>
           </a>
+        ))}
+      </div>
+      <div class="tested">
+        <p class="tested-title">New in this release</p>
+        {news.map((n) => (
+          <div>
+            <p class="tested-head">{n.head}</p>
+            <p class="quiet">{n.text}</p>
+            <a class="link" href={url(n.href)}>{n.link} →</a>
+          </div>
         ))}
       </div>
       <p class="also-title">Around the modules</p>

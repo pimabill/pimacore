@@ -72,6 +72,11 @@ describe('Money', () => {
     expect(total.amount).toBe(60n)
   })
 
+  it('knows the Cayman and East Caribbean dollars, with cents', () => {
+    expect(Money.fromDecimal('12.50', 'KYD').amount).toBe(1250n)
+    expect(Money.fromDecimal('12.50', 'XCD').amount).toBe(1250n)
+  })
+
   it('accepts custom currencies', () => {
     const registry = new CurrencyRegistry([{ code: 'BTC', exponent: 8 }])
     expect(Money.fromDecimal('0.00000001', 'BTC', registry).amount).toBe(1n)

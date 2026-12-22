@@ -6,6 +6,9 @@ on:
     paths:
       - "docs/**"
       - "packages/*/src/**"
+      # A release only bumps versions and changelogs: rebuild so the site shows the new version.
+      - "packages/*/package.json"
+      - "packages/*/CHANGELOG.md"
       - "registry/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/docs.yml"

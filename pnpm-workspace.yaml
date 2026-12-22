@@ -6,12 +6,12 @@ packages:
   - registry
 
 catalog:
-  "@biomejs/biome": ^2.0.0
-  "@changesets/cli": ^3.1.0
+  "@biomejs/biome": 2.6.10
+  "@changesets/cli": ^3.2.0
   "@types/node": ^22.13.0
-  kysely: ^0.29.0
+  kysely: ^0.29.10
   tsup: ^9.0.0
-  tsx: ^4.19.0
+  tsx: ^4.23.16
   typescript: ^5.9.0
   vitest: ^5.1.2
 
@@ -20,3 +20,11 @@ allowBuilds:
   better-sqlite3: true
   esbuild: true
   prisma: true
+
+# Security pins for packages that prisma 7.10.1 (latest stable) bundles at exact vulnerable versions.
+# Remove once a stable prisma release depends on fixed versions.
+#   effect: GHSA-7589-6fvf-x4pw (fixed in 3.22.1)
+#   mysql2: GHSA-f763-mv98-7rv9 (fixed in 3.25.0)
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.27.0

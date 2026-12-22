@@ -6,7 +6,7 @@ packages:
   - registry
 
 catalog:
-  "@biomejs/biome": 2.6.10
+  "@biomejs/biome": 2.6.11
   "@changesets/cli": ^3.2.0
   "@types/node": ^22.13.0
   kysely: ^0.29.10

@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Typed client for the PimaCore HTTP API: every operation with its input and result types, Money and errors as on the server",
   "keywords": [
     "typescript",

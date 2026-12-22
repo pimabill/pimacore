@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/testing",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "JSON vector runner, guards-free profile and conformance suite",
   "keywords": [
     "typescript",

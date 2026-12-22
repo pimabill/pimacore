@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/approvals",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Maker-checker rules, thresholds, approver counts and decisions",
   "keywords": [
     "typescript",

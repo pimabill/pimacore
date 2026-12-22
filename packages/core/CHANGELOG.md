@@ -1,5 +1,11 @@
 # @pimacore/core
 
+## 0.2.2
+
+### Patch Changes
+
+- 2eaaa53: Money knows the Cayman Islands dollar (KYD) and the East Caribbean dollar (XCD), both with two decimals.
+
 ## 0.2.1
 
 ### Patch Changes

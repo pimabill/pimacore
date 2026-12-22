@@ -1,5 +1,14 @@
 # @pimacore/approvals
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [2eaaa53]
+  - @pimacore/core@0.2.2
+  - @pimacore/audit@0.2.2
+  - @pimacore/storage@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/manufacturing",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Multi-level bills of materials: versions, one active per item, cycle detection, units and scrap, and exact explosion into raw needs",
   "keywords": [
     "typescript",

@@ -1,5 +1,18 @@
 # @pimacore/inventory
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [2eaaa53]
+  - @pimacore/core@0.2.2
+  - @pimacore/audit@0.2.2
+  - @pimacore/catalog@0.2.2
+  - @pimacore/documents@0.2.2
+  - @pimacore/ledger@0.2.2
+  - @pimacore/settings@0.2.2
+  - @pimacore/storage@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

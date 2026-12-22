@@ -1,6 +1,6 @@
 {
   "name": "pimacore",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "The business core your app shouldn't rebuild: parties, documents, ledger, payments, approvals and audit, embedded in your database and inside your transaction.",
   "keywords": [
     "typescript",

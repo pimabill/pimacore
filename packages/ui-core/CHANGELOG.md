@@ -1,5 +1,13 @@
 # @pimacore/ui-core
 
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [2eaaa53]
+  - @pimacore/core@0.2.2
+  - @pimacore/client@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

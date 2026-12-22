@@ -1,5 +1,15 @@
 # @pimacore/ledger
 
+## 0.2.1
+
+### Patch Changes
+
+- 8fb90b6: Every package now has a README for its npm page: what it does, how to install it, a quick start that runs as written, what it works with, and links to the guide and API reference. The root README lists every module and what is new in this release.
+- Updated dependencies [8fb90b6]
+  - @pimacore/core@0.2.1
+  - @pimacore/storage@0.2.1
+  - @pimacore/audit@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

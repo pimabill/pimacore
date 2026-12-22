@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/catalog",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Minimal products and services: code, unit, price, tax code",
   "keywords": [
     "typescript",

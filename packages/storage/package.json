@@ -1,6 +1,6 @@
 {
   "name": "@pimacore/storage",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Storage port, dialect capabilities, Kysely driver, portable schema DSL, migrations",
   "keywords": [
     "typescript",

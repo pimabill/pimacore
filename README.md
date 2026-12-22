@@ -44,7 +44,7 @@ Every business system rebuilds the same records and money logic, slightly differ
 
 ## What's included
 
-**Modules**: ledger, documents (invoices and bills), payments, inventory, approvals, parties, catalog, audit, custom fields and settings. Install only the ones you need.
+**Modules**: ledger, documents (invoices and bills), payments, inventory, manufacturing, approvals, parties, catalog, audit, custom fields and settings. Install only the ones you need.
 
 **Reports**: trial balance, profit and loss and balance sheet from the ledger; receivables and payables aging from documents.
 
@@ -54,6 +54,17 @@ Every business system rebuilds the same records and money logic, slightly differ
 - an invoice builder and renderer with themeable, tenant-editable templates that print or save as PDF (`@pimacore/invoice`);
 - framework-free formatting, parsing and table models (`@pimacore/ui-core`);
 - [shadcn components](https://core.pimabill.com/components/) for the invoice builder, invoice preview, money input, statements and aging.
+
+## What's new
+
+- **Units of measure**: count an item in bags, boxes or grams while stock stays in one base unit, with exact conversion.
+- **Stock lots and expiry**: track items by lot, or by lot with an expiry date; issues pick first-expired-first-out and never take an expired lot by accident.
+- **FIFO costing**: value stock first-in, first-out as well as at moving average.
+- **Stock shortfalls**: accept a sale past stock, such as from an offline till, record the shortfall, and settle it when the next receipt arrives.
+- **Bills of materials**: versioned recipes with sub-assemblies, units and scrap, and an exact list of the raw components a quantity needs.
+- **Production orders**: take components out and bring finished goods in at their true cost, with waste, overhead and lots.
+- **Fiscal results**: keep what a tax authority answered for a posted document, for EFRIS and similar systems.
+- **Atomic commands**: give `createErp` a transaction runner and each command is atomic even when your code has no transaction open.
 
 ## Status
 
@@ -71,7 +82,8 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 | `@pimacore/fields` | Custom field definitions and typed values |
 | `@pimacore/documents` | Invoices and bills, tax codes, numbering, approval, aging |
 | `@pimacore/payments` | Receipts and payments, allocated against documents |
-| `@pimacore/inventory` | Stock by location at moving-average cost, posted to the ledger and moved by invoices and bills |
+| `@pimacore/inventory` | Stock by location with units, lots and expiry, moving-average or FIFO cost and shortfalls, posted to the ledger and moved by invoices and bills |
+| `@pimacore/manufacturing` | Bills of materials and production orders that turn components into finished goods at their true cost |
 | `@pimacore/parties` · `catalog` · `approvals` · `settings` | Customers and suppliers, items, approval rules, tenant settings |
 | `@pimacore/http` | Every public operation over HTTP, with an OpenAPI document |
 | `@pimacore/client` | Typed client for the HTTP API |
@@ -86,6 +98,7 @@ PimaCore is 0.x: the modules are implemented and tested on PostgreSQL, MySQL and
 - [Quickstart](https://core.pimabill.com/start/quickstart/): invoice → approve → pay, with books that reconcile
 - [Your transaction](https://core.pimabill.com/concepts/transactions/): how PimaCore joins the transaction you own
 - [Components](https://core.pimabill.com/components/): shadcn invoice builder, invoice templates, statements and aging, live ([install guide](https://core.pimabill.com/guides/components/))
+- [Inventory](https://core.pimabill.com/guides/inventory/) and [bills of materials and production](https://core.pimabill.com/guides/manufacturing/): stock, lots, costing and production orders
 - [Writing a pack](https://core.pimabill.com/guides/writing-a-pack/): add your own module
 - [API reference](https://core.pimabill.com/reference/api/readme/)
 

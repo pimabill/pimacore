@@ -49,6 +49,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: [
+      'test/readme-snippets/**/*.test.ts',
       'packages/*/test/**/*.test.ts',
       'integrations/*/test/**/*.test.ts',
       'packages/*/src/**/*.test.ts',
@@ -61,7 +62,7 @@ export default defineConfig({
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
-      include: ['packages/*/src/**/*.ts'],
+      include: ['test/readme-snippets/**/*.test.ts', 'packages/*/src/**/*.ts'],
       exclude: ['**/index.ts'],
     },
   },

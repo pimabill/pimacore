@@ -149,6 +149,7 @@ export default defineConfig({
             { label: 'Financial reports', slug: 'guides/reports' },
             { label: 'Inventory', slug: 'guides/inventory' },
             { label: 'Selling past stock', slug: 'guides/inventory-offline-sales' },
+            { label: 'Bills of materials and production', slug: 'guides/manufacturing' },
             { label: 'HTTP API', slug: 'guides/http-api' },
             { label: 'Typed client', slug: 'guides/client' },
             { label: 'Components', slug: 'guides/components' },

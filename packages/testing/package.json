@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "mysql2": "^3.26.6",
+    "mysql2": "^3.27.0",
     "pg": "^8.23.1",
     "vitest": "catalog:",
     "@pimacore/test-kit": "workspace:*"

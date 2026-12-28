@@ -556,8 +556,8 @@ importers:
         specifier: workspace:*
         version: link:../test-kit
       '@readme/openapi-parser':
-        specifier: ^12.0.2
-        version: 12.0.2(@scalar/openapi-types@0.9.10)
+        specifier: ^12.0.3
+        version: 12.0.3(@scalar/openapi-types@0.9.10)
 
   packages/inventory:
     dependencies:
@@ -892,8 +892,8 @@ importers:
         specifier: workspace:*
         version: link:../test-kit
       '@tanstack/query-core':
-        specifier: ^5.108.9
-        version: 5.108.9
+        specifier: ^5.108.10
+        version: 5.108.10
       pimacore:
         specifier: workspace:*
         version: link:../pimacore
@@ -2889,8 +2889,8 @@ packages:
     peerDependencies:
       ajv: 4.11.8 - 8
 
-  '@readme/openapi-parser@12.0.2':
-    resolution: {integrity: sha512-BrLkUp4I0S2PWicWiaoTvj+l3657eBHBUVXDZkHjIc1i4cunFGYLQftNp6lll2AjbFG/UUP2ggdea1okNnSftA==}
+  '@readme/openapi-parser@12.0.3':
+    resolution: {integrity: sha512-z12MNRQMZQZnYSTyxeSiu+uvEFvEPMu/KepN3MShN5+3UcU7Ul1e9h8avqkUnWoDkH+d9DlhfUwS/yoGypvFAQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@scalar/openapi-types': '>=0.9.0'
@@ -3404,6 +3404,9 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/query-core@5.108.10':
+    resolution: {integrity: sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg==}
 
   '@tanstack/query-core@5.108.9':
     resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
@@ -8357,7 +8360,7 @@ snapshots:
       leven: 3.1.0
       picocolors: 1.1.1
 
-  '@readme/openapi-parser@12.0.2(@scalar/openapi-types@0.9.10)':
+  '@readme/openapi-parser@12.0.3(@scalar/openapi-types@0.9.10)':
     dependencies:
       '@apidevtools/json-schema-ref-parser': 16.1.8(@types/json-schema@7.0.15)
       '@readme/better-ajv-errors': 2.4.0(ajv@8.20.0)
@@ -8714,6 +8717,8 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
+  '@tanstack/query-core@5.108.10': {}
 
   '@tanstack/query-core@5.108.9': {}
 
